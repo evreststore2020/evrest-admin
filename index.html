@@ -1176,6 +1176,16 @@ const PW_CARD = () => `<div class="card"><h3>🔒 كلمة السر</h3>
       <p class="hint" style="margin-top:8px">8 حروف على الأقل وفيها أرقام وحروف. بعد التغيير كل الأجهزة التانية بتخرج تلقائي.</p>
       <button class="btn" id="savePw" style="margin-top:12px">تغيير كلمة السر</button>
     </div>`;
+/* 🚧 وضع الصيانة */
+const mtOn = () => { const m = (D && D.settings.maint) || {}, u = m.until ? new Date(m.until) : null; return ["orders", "full"].includes(m.mode) && !(u && u <= new Date()) ? m.mode : null };
+const MT_CARD = () => { const m = D.settings.maint || {}, cur = m.mode || "off", on = mtOn();
+  return `<div class="card" style="margin-bottom:16px;border-top:4px solid ${on ? "#c8102e" : "#2e7d32"}"><h3>🚧 وضع الصيانة ${on === "full" ? '<span class="pill" style="background:#c8102e;color:#fff">الموقع مقفول</span>' : on ? '<span class="pill warn">الطلبات متوقفة</span>' : '<span class="pill ok">الموقع شغال عادي</span>'}</h3>
+    <div class="chips" style="margin-bottom:12px">${[["off", "✅ الموقع شغال عادي"], ["orders", "⏸ إيقاف الطلبات بس (لتعديل الأسعار)"], ["full", "🚧 قفل الموقع كله"]].map(([k, n]) => `<button type="button" class="chip ${cur === k ? "on" : ""}" data-mtmode="${k}">${n}</button>`).join("")}</div>
+    ${cur !== "off" ? `<div class="grid g2">
+      ${fld("settings.maint.msg", "الرسالة اللي العميل هيشوفها", m.msg || "", "text", `maxlength="200" placeholder="${cur === "full" ? "بنجهّز حاجات جديدة علشانك – راجعين قريب جداً." : "بنحدّث الأسعار – الطلب أونلاين متوقف مؤقتاً"}"`)}
+      <label class="f"><span>يرجع لوحده يوم/ساعة (اختياري)</span><input class="in" type="datetime-local" data-mt-until value="${esc(toLocalDT(m.until))}"></label>
+    </div>` : ""}
+    <p class="hint" style="margin-top:8px">${cur === "orders" ? "العملاء يتفرجوا عادي، بس الطلب أونلاين بيتقفل ويتحوّل لواتساب، وبيظهر شريط أحمر فوق الموقع." : cur === "full" ? "أي حد يفتح الموقع هيشوف صفحة «الموقع تحت التحديث» وزرار واتساب. إنت تقدر تشوف الموقع عادي من زرار «معاينة»." : "اختار وضع لو بتعمل تعديلات أو صيانة."} 🔒 قاعدة البيانات بترفض أي طلب شراء جديد طول ما الوضع شغّال. <b>بيشتغل بعد «حفظ على الموقع».</b></p></div>` };
 const VIEWS = {
 me() {
   return `<div class="card" style="margin-bottom:16px"><h3>👤 حسابك</h3>
@@ -1220,6 +1230,7 @@ home() {
     [(D.packages || []).some(k => k.laborPerM2 != null), "سعر المصنعية للباقات", "packages"]
   ];
   return `
+  ${mtOn() ? `<div class="notice warn" style="border-color:#c8102e;flex-wrap:wrap"><span style="flex:1 1 220px">🚧 الموقع دلوقتي في وضع ${mtOn() === "full" ? "<b>القفل الكامل</b>" : "<b>إيقاف الطلبات</b>"}${D.settings.maint.until ? " – بيرجع لوحده " + esc(new Date(D.settings.maint.until).toLocaleString("ar-EG")) : ""}.</span><button class="btn sm" id="mtOffNow">▶ رجّع الموقع عادي دلوقتي</button><button class="btn light sm" data-go="settings">الإعدادات</button></div>` : ""}
   ${IMPORT ? `<div class="notice blue">أول مرة مع Supabase: المنتجات والأسعار والإعدادات الحالية جاهزة للنقل. اضغط "حفظ على الموقع" عشان تتنقل كلها لقاعدة البيانات.</div>` : ""}
   ${dirty() ? `<div class="notice warn">● عندك تعديلات لسه ما اتنشرتش على الموقع.<button class="btn sm" onclick="$('#publishBtn').click()">${MODE === "api" ? "نشر الآن" : "تنزيل الملف"}</button></div>` : ""}
   ${(() => { const P = payCfg(), age = daysSince(S.priceUpdated); return P.instant !== false && age != null && age >= (+P.staleDays || 30)
@@ -1760,7 +1771,7 @@ codes() {
 },
 settings() {
   const s = D.settings, DN = ["الأحد","الإثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
-  return `<div class="card" style="margin-bottom:16px"><h3>بيانات المحل</h3><div class="grid g3">
+  return `${MT_CARD()}<div class="card" style="margin-bottom:16px"><h3>بيانات المحل</h3><div class="grid g3">
       ${fld("settings.storeName", "اسم المتجر", s.storeName)}
       ${fld("settings.whatsapp", "رقم واتساب الطلبات (بالصيغة الدولية بدون +)", s.whatsapp, "text", 'dir="ltr"')}
       ${fld("settings.phoneDisplay", "رقم الهاتف كما يظهر", s.phoneDisplay, "text", 'dir="ltr"')}
@@ -1944,7 +1955,7 @@ team() {
   });
   $$("[data-stdel]").forEach(b => b.onclick = async () => { if (!confirm("حذف الموظف من الفريق؟ (حسابه في Supabase بيفضل موجود، امسحه من هناك لو عايز)")) return; try { const r = await api("staffDel", {uid: b.dataset.stdel}); if (!r.ok) throw 0; toast("اتشال من الفريق ✓"); TEAM = null; loadTeam() } catch (e) { toast("ما اتنفذش") } });
 },
-home() { bindProducts(); if (EVENTS) bindStatus();const b = $("#dlOnce"); if (b) b.onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(D, null, 2)], {type: "application/json"})); a.download = "store.json"; a.click() } },
+home() { const mo = $("#mtOffNow"); if (mo) mo.onclick = () => { if (!confirm("ترجّع الموقع والطلبات عادي دلوقتي؟")) return; D.settings.maint = Object.assign({}, D.settings.maint || {}, {mode: "off", until: null}); changed(); $("#publishBtn").click() }; bindProducts(); if (EVENTS) bindStatus();const b = $("#dlOnce"); if (b) b.onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(D, null, 2)], {type: "application/json"})); a.download = "store.json"; a.click() } },
 events() {
   $$("[data-et]").forEach(b => b.onclick = () => { eType = b.dataset.et; eStage = "all"; go("events") });
   const q = $("#eQ"); if (!q) return;
@@ -2223,6 +2234,8 @@ videos() {
 },
 packages: bindItems, reviews: bindItems, codes: bindItems,
 settings() {
+  $$("[data-mtmode]").forEach(b => b.onclick = () => { D.settings.maint = Object.assign({}, D.settings.maint || {}, {mode: b.dataset.mtmode}); if (b.dataset.mtmode === "off") delete D.settings.maint.until; changed(); go("settings") });
+  const mu = $("[data-mt-until]"); if (mu) mu.onchange = () => { D.settings.maint = D.settings.maint || {}; D.settings.maint.until = mu.value ? new Date(mu.value).toISOString() : null; changed() };
   if ($("#bkSave")) $("#bkSave").onclick = async () => {
     const b = $("#bkSave"); b.disabled = true; b.textContent = "جاري التجهيز…";
     try {
