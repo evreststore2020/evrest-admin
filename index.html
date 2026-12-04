@@ -1210,14 +1210,15 @@ const TINT_GROUPS = {
   lt: {n: "ليدي لمسة شامواه", ids: ["ld-suede"]},
   ls: {n: "ليدي ستوكو أنتيكا", ids: ["ld-stucco"]},
   lp: {n: "ليدي بيرل", ids: ["ld-pearl"]},
-  lv: {n: "ليدي رويال فلفيت", ids: ["ld-velvet"]}};
+  lv: {n: "ليدي رويال فلفيت", ids: ["ld-velvet"]},
+  ws: {n: "صبغة وود شيلد (داخلي / خارجي)", ids: ["woodshield-stain-int", "woodshield-stain-ext"]}};
 /* منتجات JCM بيحسب صبغتها على اللترات الحقيقية للعبوة: [الكبيرة، الوسط، الصغيرة] */
 const TINT_RL = {"ld-romano": [10, 4, 1]};
 const TINT_EXT = Object.values(TINT_GROUPS).flatMap(g => g.ids);
 /* العبوة الكبيرة صبغتها محسوبة على 10 لتر (زي JCM): الإنامل والخارجي */
 const TINT_TEN = [...TINT_ENAMEL, ...TINT_EXT];
 const TINT_PRODUCTS = ["wonderwall-lux-copy", "wonderwall-life", "myhome-rich-matt", "myhome-smooth-silk", "pure-colours-matt", "pure-colours-semigloss", ...TINT_ENAMEL, ...TINT_EXT];
-const TINT_BASES = ["A", "B", "C", "D", "Y", "AA", "BY", "GY", "DESIGN", "PEARL"], TINT_SIZES = [9, 3, 1];
+const TINT_BASES = ["A", "B", "C", "D", "Y", "AA", "BY", "GY", "DESIGN", "PEARL", "YELLOW"], TINT_SIZES = [9, 3, 1];
 const TINT_DEF = {on: true, m: 1.425, k: 3.9508, list: "4/11/2026",
   cp: {BD: 2848, BS: 1669, BV: 973, FS: 1543, GV: 1688, GS: 2110, GE: 3546, GO: 2606, GI: 2293, HT: 1171, OK: 910, RS: 3075, RB: 840, RE: 3981, SS: 1139, SV: 808, BF: 9365, YC: 4903, RY: 1314, ST: 2620},
   db: {"wonderwall-lux-copy": {A: [2845, 992, 377], B: [2585, 902, 309], C: [2372, 815, 277]},
@@ -1251,7 +1252,10 @@ const TINT_DEF = {on: true, m: 1.425, k: 3.9508, list: "4/11/2026",
     "ld-suede": {DESIGN: [null, 3630.88, 1246.32]},
     "ld-stucco": {C: [2286.32, 686.32, 242.81]},
     "ld-pearl": {PEARL: [null, 1823.86, 626.67]},
-    "ld-velvet": {DESIGN: [null, 2651.23, 904.56]}},
+    "ld-velvet": {DESIGN: [null, 2651.23, 904.56]},
+    /* وود شيلد: نفس تركيبة الداخلي والخارجي، عبوات JCM 1 و3 لتر */
+    "woodshield-stain-int": {YELLOW: [null, 1299.65, 420.35]},
+    "woodshield-stain-ext": {YELLOW: [null, 1400, 453.33]}},
   f: {"1140": ["A", "OK017.47 RB002.24 SS006.64"], "4415": ["A", "FS001 RE002 SV017"], "1866": ["A", "GO008 GI028 RE010 SV001"], "3447": ["A", "OK002.1 RB002 RS003"], "10406": ["A", "GO003 GI248 OK010 RB007.3"], "9912": ["B", "OK004.3 RB001.7 SS021.8"]}};
 const tintCfg = () => { if (!D.tintCfg || typeof D.tintCfg !== "object" || Array.isArray(D.tintCfg)) { D.tintCfg = JSON.parse(JSON.stringify(TINT_DEF)); changed() } const C = D.tintCfg; C.cp = C.cp || {}; C.db = C.db || {}; C.f = C.f || {}; C.fe = C.fe || {}; C.fg = C.fg || {};
   for (const k in TINT_DEF.cp) if (C.cp[k] == null) { C.cp[k] = TINT_DEF.cp[k]; changed() }
