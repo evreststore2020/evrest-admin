@@ -1199,12 +1199,15 @@ const TINT_GROUPS = {
   je: {n: "جوتاشيلد إيترنا", ids: ["js-eterna"]},
   ju: {n: "جوتاشيلد تيكس ألترا", ids: ["js-tex-ultra"]},
   jt: {n: "جوتاشيلد تيكس فاين / ميديم", ids: ["js-tex-fine", "js-tex-medium"]},
-  jv: {n: "جوتاشيلد ديكور ترافرتين", ids: ["js-travertine"]}};
+  jv: {n: "جوتاشيلد ديكور ترافرتين", ids: ["js-travertine"]},
+  ep: {n: "إيزي كوت بلس مط", ids: ["easycoat-plus-matt"]},
+  es: {n: "إيزي كوت بلس سيلك", ids: ["easycoat-plus-silk"]},
+  ef: {n: "إيزي كوت فينوتكس", ids: ["easycoat-finotex"]}};
 const TINT_EXT = Object.values(TINT_GROUPS).flatMap(g => g.ids);
 /* العبوة الكبيرة صبغتها محسوبة على 10 لتر (زي JCM): الإنامل والخارجي */
 const TINT_TEN = [...TINT_ENAMEL, ...TINT_EXT];
 const TINT_PRODUCTS = ["wonderwall-lux-copy", "wonderwall-life", "myhome-rich-matt", "myhome-smooth-silk", "pure-colours-matt", "pure-colours-semigloss", ...TINT_ENAMEL, ...TINT_EXT];
-const TINT_BASES = ["A", "B", "C", "Y", "BY", "GY"], TINT_SIZES = [9, 3, 1];
+const TINT_BASES = ["A", "B", "C", "Y", "AA", "BY", "GY"], TINT_SIZES = [9, 3, 1];
 const TINT_DEF = {on: true, m: 1.425, k: 3.9508, list: "4/11/2026",
   cp: {BD: 2848, BS: 1669, BV: 973, FS: 1543, GV: 1688, GS: 2110, GE: 3546, GO: 2606, GI: 2293, HT: 1171, OK: 910, RS: 3075, RB: 840, RE: 3981, SS: 1139, SV: 808, BF: 9365, YC: 4903, RY: 1314, ST: 2620},
   db: {"wonderwall-lux-copy": {A: [2845, 992, 377], B: [2585, 902, 309], C: [2372, 815, 277]},
@@ -1224,7 +1227,11 @@ const TINT_DEF = {on: true, m: 1.425, k: 3.9508, list: "4/11/2026",
     "js-tex-ultra": {A: [2546, null, null], B: [2460, null, null], C: [2371, null, null]},
     "js-tex-fine": {B: [2305, null, null], C: [2219, null, null]},
     "js-tex-medium": {B: [2263, null, null], C: [2179, null, null]},
-    "js-travertine": {B: [1591, null, null], C: [1532, null, null]}},
+    "js-travertine": {B: [1591, null, null], C: [1532, null, null]},
+    /* إيزي كوت: أسعار القواعد في JCM غير ليستة 11/2026 (والمحل بيبيع الألوان بسعر JCM)، فدي سعر JCM ÷ 1.425 */
+    "easycoat-plus-matt": {A: [1110.88, null, 118.6], C: [1078.6, null, 113.68], AA: [716.49, null, 76.49]},
+    "easycoat-plus-silk": {A: [1338.95, null, 136.84], B: [1313.68, null, 136.14]},
+    "easycoat-finotex": {B: [1072.28, null, null], C: [974.04, null, null]}},
   f: {"1140": ["A", "OK017.47 RB002.24 SS006.64"], "4415": ["A", "FS001 RE002 SV017"], "1866": ["A", "GO008 GI028 RE010 SV001"], "3447": ["A", "OK002.1 RB002 RS003"], "10406": ["A", "GO003 GI248 OK010 RB007.3"], "9912": ["B", "OK004.3 RB001.7 SS021.8"]}};
 const tintCfg = () => { if (!D.tintCfg || typeof D.tintCfg !== "object" || Array.isArray(D.tintCfg)) { D.tintCfg = JSON.parse(JSON.stringify(TINT_DEF)); changed() } const C = D.tintCfg; C.cp = C.cp || {}; C.db = C.db || {}; C.f = C.f || {}; C.fe = C.fe || {}; C.fg = C.fg || {};
   for (const k in TINT_DEF.cp) if (C.cp[k] == null) { C.cp[k] = TINT_DEF.cp[k]; changed() }
