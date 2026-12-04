@@ -1221,7 +1221,7 @@ function buildTint(C) {
   for (const [pid, B] of Object.entries(C.db || {})) { const o = {}; for (const L of TINT_BASES) if (Array.isArray(B[L])) o[L] = B[L].map(d => +d > 0 ? Math.round(+d * m) : null); b[pid] = o }
   for (const [code, [L, f]] of Object.entries(C.f || {})) { const r = tintColorant(C, f); if (r.c != null) c[code] = [L, r.c] }
   const e = {}; for (const [code, [L, f]] of Object.entries(C.fe || {})) { const r = tintColorant(C, f); if (r.c != null && c[code]) e[code] = [L, r.c] }
-  return {on: C.on !== false, upd: new Date().toISOString().slice(0, 10), list: C.list || "", b, c, e, eg: TINT_ENAMEL.filter(id => b[id])};
+  return {on: C.on !== false, upd: new Date().toISOString().slice(0, 10), list: C.list || "", b, c, e, eg: TINT_ENAMEL.filter(id => b[id]), fx: C.fx !== false};
 }
 /* نفس حسبة المتجر والسيرفر */
 const tintPrice = (T, pid, si, code) => { const isE = (T.eg || []).includes(pid), e = (isE && (T.e || {})[code]) || T.c[code], bp = e && ((T.b[pid] || {})[e[0]] || [])[si]; return bp > 0 ? Math.ceil(bp + e[1] * (isE && si === 0 ? 10 : TINT_SIZES[si]) / 9 - 1e-9) : null };
@@ -1234,6 +1234,7 @@ tint() {
   return `<div class="card" style="margin-bottom:16px;border-top:4px solid ${C.on !== false ? "#2e7d32" : "#999"}"><h3>🖌️ تسعير الألوان الفوري ${C.on !== false ? '<span class="pill ok">شغّال</span>' : '<span class="pill grey">متوقف</span>'}</h3>
       <p class="hint" style="margin-bottom:10px">العميل يختار «🎨 لون» ويكتب كود اللون في السلة ← لو اللون في الجدول تحت، السعر النهائي بيظهر فوراً ويدفع على طول. السعر = (سعر القاعدة + الصبغات حسب التركيبة) × النسبة – نفس حسبة برنامج JCM. أي لون مش في الجدول بيفضل «السعر بعد التأكيد». <b>بيشتغل بعد «حفظ على الموقع».</b></p>
       <label style="display:flex;gap:8px;align-items:center;margin-bottom:12px;font-weight:600"><input type="checkbox" data-tp="on" ${C.on !== false ? "checked" : ""}> تشغيل التسعير الفوري للألوان</label>
+      <label style="display:flex;gap:8px;align-items:center;margin-bottom:12px"><input type="checkbox" data-tp="fx" ${C.fx !== false ? "checked" : ""}> عبوات «ألوان خاصة» اللي ليها سعر (جوتاشيلد ديكور / إيزي كوت الخارجي) تتدفع فوراً بسعرها الثابت – العميل بيكتب كود اللون بس</label>
       <div class="grid g3">
         <label class="f"><span>نسبة السعر على الليستة (ضريبة 14٪ + مكسبك)</span><input class="in" type="number" step="0.001" min="1" data-tp="m" value="${esc(C.m)}"></label>
         <label class="f"><span>معامل الصبغات (من JCM – ما تغيّروش)</span><input class="in" type="number" step="0.0001" data-tp="k" value="${esc(C.k)}"></label>
