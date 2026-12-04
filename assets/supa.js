@@ -4,7 +4,7 @@
    ===================================================================== */
 (function () {
   const PRODUCT_COLS = ["id", "sort", "active", "cat", "line", "ar", "en", "d", "f", "img", "image", "col", "price", "u", "sizes", "packs", "cov", "url", "best", "is_new", "floor", "brand"];
-  const SITE_KEYS = ["settings", "packages", "reviews", "discountCodes", "videos"];
+  const SITE_KEYS = ["settings", "packages", "reviews", "discountCodes", "videos", "tint", "tintCfg"];
 
   function Supa(cfg) {
     const base = String(cfg.supabaseUrl || "").replace(/\/+$/, ""), key = cfg.supabaseAnonKey;
@@ -76,7 +76,7 @@
         const ids = rows.map(r => `"${r.id.replace(/"/g, "")}"`).join(",");
         await sb.del("products", rows.length ? `id=not.in.(${ids})` : "id=not.is.null");
         const settings = Object.assign({}, D.settings); delete settings.adminHash; delete settings.apiUrl;
-        await sb.upsert("site_data", SITE_KEYS.map(k => ({key: k, value: k === "settings" ? settings : (D[k] || []), updated_at: new Date().toISOString()})));
+        await sb.upsert("site_data", SITE_KEYS.filter(k => k === "settings" || D[k] !== undefined).map(k => ({key: k, value: k === "settings" ? settings : (D[k] || []), updated_at: new Date().toISOString()})));
       }
     };
     return sb;
