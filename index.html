@@ -1190,11 +1190,11 @@ const MT_CARD = () => { const m = D.settings.maint || {}, cur = m.mode || "off",
     <p class="hint" style="margin-top:8px">${cur === "orders" ? "العملاء يتفرجوا عادي، بس الطلب أونلاين بيتقفل ويتحوّل لواتساب، وبيظهر شريط أحمر فوق الموقع." : cur === "full" ? "أي حد يفتح الموقع هيشوف صفحة «الموقع تحت التحديث» وزرار واتساب. إنت تقدر تشوف الموقع عادي من زرار «معاينة»." : "اختار وضع لو بتعمل تعديلات أو صيانة."} 🔒 قاعدة البيانات بترفض أي طلب شراء جديد طول ما الوضع شغّال. <b>بيشتغل بعد «حفظ على الموقع».</b></p></div>` };
 /* 🖌️ تسعير الألوان الفوري
    tintCfg (خاص بصاحب المحل): أسعار الليستة + التركيبات → tint (عام): أسعار جاهزة للعميل، والمتجر والسيرفر بيحسبوا منها */
-const TINT_PRODUCTS = ["wonderwall-lux", "wonderwall-life", "myhome-rich-matt", "myhome-smooth-silk", "pure-colours-matt", "pure-colours-semigloss", "fenomastic-enamel-matt", "fenomastic-enamel-semigloss", "fenomastic-enamel-gloss"];
+const TINT_PRODUCTS = ["wonderwall-lux-copy", "wonderwall-life", "myhome-rich-matt", "myhome-smooth-silk", "pure-colours-matt", "pure-colours-semigloss", "fenomastic-enamel-matt", "fenomastic-enamel-semigloss", "fenomastic-enamel-gloss"];
 const TINT_BASES = ["A", "B", "C", "Y"], TINT_SIZES = [9, 3, 1];
 const TINT_DEF = {on: true, m: 1.425, k: 3.9508, list: "4/11/2026",
   cp: {BD: 2848, BS: 1669, BV: 973, FS: 1543, GV: 1688, GS: 2110, GE: 3546, GO: 2606, GI: 2293, HT: 1171, OK: 910, RS: 3075, RB: 840, RE: 3981, SS: 1139, SV: 808, BF: 9365, YC: 4903, RY: 1314},
-  db: {"wonderwall-lux": {A: [2845, 992, 377], B: [2585, 902, 309], C: [2372, 815, 277]},
+  db: {"wonderwall-lux-copy": {A: [2845, 992, 377], B: [2585, 902, 309], C: [2372, 815, 277]},
     "wonderwall-life": {A: [2901, 1012, 388], B: [2637, 922, 316], C: [2372, 829, 285]},
     "myhome-rich-matt": {A: [2305, 713, 245], B: [2221, 686, 236], C: [2095, 648, 223], Y: [2807, 867, 299]},
     "myhome-smooth-silk": {A: [2333, 721, 247], B: [2243, 693, 238], C: [2109, 651, 224], Y: [3181, 982, 337]},
@@ -1220,7 +1220,7 @@ function buildTint(C) {
 }
 /* نفس حسبة المتجر والسيرفر */
 const tintPrice = (T, pid, si, code) => { const e = T.c[code], bp = e && ((T.b[pid] || {})[e[0]] || [])[si]; return bp > 0 ? Math.ceil(bp + e[1] * TINT_SIZES[si] / 9 - 1e-9) : null };
-let tQ = "", tTry = {code: "1140", pid: "wonderwall-lux", si: 0};
+let tQ = "", tTry = {code: "1140", pid: "wonderwall-lux-copy", si: 0};
 const VIEWS = {
 tint() {
   const C = tintCfg(), T = buildTint(C), pn = id => { const p = D.products.find(x => x.id === id); return p ? p.ar : id };
@@ -1241,7 +1241,7 @@ tint() {
       <textarea class="in" id="tAddTxt" dir="ltr" rows="3" style="width:100%;font-family:monospace;margin:8px 0" placeholder="1140 A OK017.47 RB002.24 SS006.64&#10;9912 B OK004.3 RB001.7 SS021.8"></textarea>
       <button class="btn" id="tAdd">＋ أضف / عدّل الألوان</button> <span class="hint" id="tAddMsg"></span>
       <div style="margin:14px 0 8px"><input class="in" id="tQ" placeholder="🔍 دوّر بالكود" value="${esc(tQ)}" style="max-width:240px"></div>
-      ${codes.length ? `<div class="tbl-wrap"><table class="acc-t"><tr><th>الكود</th><th>القاعدة</th><th>التركيبة</th><th>الصبغات (9 لتر)</th><th>مذهل راقي 9 لتر</th><th></th></tr>${codes.slice(0, 300).map(k => { const [L, f] = C.f[k], r = tintColorant(C, f), pr = tintPrice(T, "wonderwall-lux", 0, k);
+      ${codes.length ? `<div class="tbl-wrap"><table class="acc-t"><tr><th>الكود</th><th>القاعدة</th><th>التركيبة</th><th>الصبغات (9 لتر)</th><th>مذهل راقي 9 لتر</th><th></th></tr>${codes.slice(0, 300).map(k => { const [L, f] = C.f[k], r = tintColorant(C, f), pr = tintPrice(T, "wonderwall-lux-copy", 0, k);
         return `<tr><td dir="ltr"><b>${esc(k)}</b></td><td>${esc(L)}</td><td dir="ltr" style="font-family:monospace;font-size:12px">${esc(f)}</td><td>${r.err ? `<span class="pill warn">${esc(r.err)}</span>` : money(r.c)}</td><td>${pr ? money(pr) : "—"}</td><td><button class="btn sm light" data-tdel="${esc(k)}">حذف</button></td></tr>` }).join("")}</table></div>${codes.length > 300 ? `<p class="hint">ظاهر أول 300 – دوّر بالكود.</p>` : ""}` : `<p class="hint">مفيش ألوان${tQ ? " بالكود ده" : ""}.</p>`}
     </div>
 
