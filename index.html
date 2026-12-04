@@ -1190,7 +1190,9 @@ const MT_CARD = () => { const m = D.settings.maint || {}, cur = m.mode || "off",
     <p class="hint" style="margin-top:8px">${cur === "orders" ? "العملاء يتفرجوا عادي، بس الطلب أونلاين بيتقفل ويتحوّل لواتساب، وبيظهر شريط أحمر فوق الموقع." : cur === "full" ? "أي حد يفتح الموقع هيشوف صفحة «الموقع تحت التحديث» وزرار واتساب. إنت تقدر تشوف الموقع عادي من زرار «معاينة»." : "اختار وضع لو بتعمل تعديلات أو صيانة."} 🔒 قاعدة البيانات بترفض أي طلب شراء جديد طول ما الوضع شغّال. <b>بيشتغل بعد «حفظ على الموقع».</b></p></div>` };
 /* 🖌️ تسعير الألوان الفوري
    tintCfg (خاص بصاحب المحل): أسعار الليستة + التركيبات → tint (عام): أسعار جاهزة للعميل، والمتجر والسيرفر بيحسبوا منها */
-const TINT_PRODUCTS = ["wonderwall-lux-copy", "wonderwall-life", "myhome-rich-matt", "myhome-smooth-silk", "pure-colours-matt", "pure-colours-semigloss", "fenomastic-enamel-matt", "fenomastic-enamel-semigloss", "fenomastic-enamel-gloss"];
+/* الإنامل: أغلب الألوان نفس تركيبة الإيملشن، والمختلف بيتسجّل في C.fe (زي 6325) */
+const TINT_ENAMEL = ["fenomastic-enamel-matt", "fenomastic-enamel-semigloss", "fenomastic-enamel-gloss"];
+const TINT_PRODUCTS = ["wonderwall-lux-copy", "wonderwall-life", "myhome-rich-matt", "myhome-smooth-silk", "pure-colours-matt", "pure-colours-semigloss", ...TINT_ENAMEL];
 const TINT_BASES = ["A", "B", "C", "Y"], TINT_SIZES = [9, 3, 1];
 const TINT_DEF = {on: true, m: 1.425, k: 3.9508, list: "4/11/2026",
   cp: {BD: 2848, BS: 1669, BV: 973, FS: 1543, GV: 1688, GS: 2110, GE: 3546, GO: 2606, GI: 2293, HT: 1171, OK: 910, RS: 3075, RB: 840, RE: 3981, SS: 1139, SV: 808, BF: 9365, YC: 4903, RY: 1314},
@@ -1204,7 +1206,9 @@ const TINT_DEF = {on: true, m: 1.425, k: 3.9508, list: "4/11/2026",
     "fenomastic-enamel-semigloss": {A: [3866, 1195, 410], B: [3750, 1159, 398], C: [3638, 1124, 383], Y: [null, 1204, 386]},
     "fenomastic-enamel-gloss": {A: [4016, 1241, 427], B: [3909, 1207, 414], C: [3748, 1158, 397], Y: [null, 1273, 436]}},
   f: {"1140": ["A", "OK017.47 RB002.24 SS006.64"], "4415": ["A", "FS001 RE002 SV017"], "1866": ["A", "GO008 GI028 RE010 SV001"], "3447": ["A", "OK002.1 RB002 RS003"], "10406": ["A", "GO003 GI248 OK010 RB007.3"], "9912": ["B", "OK004.3 RB001.7 SS021.8"]}};
-const tintCfg = () => { if (!D.tintCfg || typeof D.tintCfg !== "object" || Array.isArray(D.tintCfg)) { D.tintCfg = JSON.parse(JSON.stringify(TINT_DEF)); changed() } const C = D.tintCfg; C.cp = C.cp || {}; C.db = C.db || {}; C.f = C.f || {}; return C };
+const tintCfg = () => { if (!D.tintCfg || typeof D.tintCfg !== "object" || Array.isArray(D.tintCfg)) { D.tintCfg = JSON.parse(JSON.stringify(TINT_DEF)); changed() } const C = D.tintCfg; C.cp = C.cp || {}; C.db = C.db || {}; C.f = C.f || {}; C.fe = C.fe || {};
+  for (const id of TINT_ENAMEL) if (!C.db[id]) { C.db[id] = JSON.parse(JSON.stringify(TINT_DEF.db[id])); changed() }
+  return C };
 /* تكلفة الصبغات لعبوة 9 لتر (للعميل) من التركيبة – أو رسالة غلط */
 function tintColorant(C, formula) {
   let sum = 0; const T = String(formula || "").toUpperCase().trim().split(/\s+/).filter(Boolean);
@@ -1216,10 +1220,11 @@ function buildTint(C) {
   const b = {}, c = {}, m = +C.m || 0;
   for (const [pid, B] of Object.entries(C.db || {})) { const o = {}; for (const L of TINT_BASES) if (Array.isArray(B[L])) o[L] = B[L].map(d => +d > 0 ? Math.round(+d * m) : null); b[pid] = o }
   for (const [code, [L, f]] of Object.entries(C.f || {})) { const r = tintColorant(C, f); if (r.c != null) c[code] = [L, r.c] }
-  return {on: C.on !== false, upd: new Date().toISOString().slice(0, 10), list: C.list || "", b, c};
+  const e = {}; for (const [code, [L, f]] of Object.entries(C.fe || {})) { const r = tintColorant(C, f); if (r.c != null && c[code]) e[code] = [L, r.c] }
+  return {on: C.on !== false, upd: new Date().toISOString().slice(0, 10), list: C.list || "", b, c, e, eg: TINT_ENAMEL.filter(id => b[id])};
 }
 /* نفس حسبة المتجر والسيرفر */
-const tintPrice = (T, pid, si, code) => { const e = T.c[code], bp = e && ((T.b[pid] || {})[e[0]] || [])[si]; return bp > 0 ? Math.ceil(bp + e[1] * TINT_SIZES[si] / 9 - 1e-9) : null };
+const tintPrice = (T, pid, si, code) => { const isE = (T.eg || []).includes(pid), e = (isE && (T.e || {})[code]) || T.c[code], bp = e && ((T.b[pid] || {})[e[0]] || [])[si]; return bp > 0 ? Math.ceil(bp + e[1] * (isE && si === 0 ? 10 : TINT_SIZES[si]) / 9 - 1e-9) : null };
 let tQ = "", tTry = {code: "1140", pid: "wonderwall-lux-copy", si: 0};
 const VIEWS = {
 tint() {
@@ -1239,10 +1244,11 @@ tint() {
     <div class="card" style="margin-bottom:16px"><h3>🎨 الألوان المسعّرة <span class="pill blue">${num(Object.keys(T.c).length)} لون</span></h3>
       <p class="hint">من JCM: دوّر على اللون ← اختار أي منتج فينوماستيك ← انسخ سطر <b>Formula</b> وحرف القاعدة (A / B / C). اكتب كل لون في سطر: <span dir="ltr"><b>الكود الحرف التركيبة</b></span></p>
       <textarea class="in" id="tAddTxt" dir="ltr" rows="3" style="width:100%;font-family:monospace;margin:8px 0" placeholder="1140 A OK017.47 RB002.24 SS006.64&#10;9912 B OK004.3 RB001.7 SS021.8"></textarea>
+      <label style="display:flex;gap:8px;align-items:center;margin:0 0 8px"><input type="checkbox" id="tAddEn"> دي تركيبات <b>الإنامل</b> (للألوان اللي تركيبتها في الإنامل مختلفة عن الإيملشن) – <span class="pill blue">${num(Object.keys(C.fe || {}).length)} لون إنامل مختلف</span></label>
       <button class="btn" id="tAdd">＋ أضف / عدّل الألوان</button> <span class="hint" id="tAddMsg"></span>
       <div style="margin:14px 0 8px"><input class="in" id="tQ" placeholder="🔍 دوّر بالكود" value="${esc(tQ)}" style="max-width:240px"></div>
       ${codes.length ? `<div class="tbl-wrap"><table class="acc-t"><tr><th>الكود</th><th>القاعدة</th><th>التركيبة</th><th>الصبغات (9 لتر)</th><th>مذهل راقي 9 لتر</th><th></th></tr>${codes.slice(0, 300).map(k => { const [L, f] = C.f[k], r = tintColorant(C, f), pr = tintPrice(T, "wonderwall-lux-copy", 0, k);
-        return `<tr><td dir="ltr"><b>${esc(k)}</b></td><td>${esc(L)}</td><td dir="ltr" style="font-family:monospace;font-size:12px">${esc(f)}</td><td>${r.err ? `<span class="pill warn">${esc(r.err)}</span>` : money(r.c)}</td><td>${pr ? money(pr) : "—"}</td><td><button class="btn sm light" data-tdel="${esc(k)}">حذف</button></td></tr>` }).join("")}</table></div>${codes.length > 300 ? `<p class="hint">ظاهر أول 300 – دوّر بالكود.</p>` : ""}` : `<p class="hint">مفيش ألوان${tQ ? " بالكود ده" : ""}.</p>`}
+        return `<tr><td dir="ltr"><b>${esc(k)}</b></td><td>${esc(L)}</td><td dir="ltr" style="font-family:monospace;font-size:12px">${esc(f)}${C.fe[k] ? `<br><span class="pill grey">إنامل</span> ${esc(C.fe[k][0])} ${esc(C.fe[k][1])}` : ""}</td><td>${r.err ? `<span class="pill warn">${esc(r.err)}</span>` : money(r.c)}</td><td>${pr ? money(pr) : "—"}</td><td><button class="btn sm light" data-tdel="${esc(k)}">حذف</button></td></tr>` }).join("")}</table></div>${codes.length > 300 ? `<p class="hint">ظاهر أول 300 – دوّر بالكود.</p>` : ""}` : `<p class="hint">مفيش ألوان${tQ ? " بالكود ده" : ""}.</p>`}
     </div>
 
     <div class="card" style="margin-bottom:16px"><h3>🧮 جرّب سعر</h3>
@@ -1977,16 +1983,16 @@ tint() {
     else if (t.id === "tTryCode") { tTry.code = t.value; go("tint") }
   });
   $("#tQ").oninput = e => { tQ = e.target.value.trim(); clearTimeout(window.__tq); window.__tq = setTimeout(() => { go("tint"); const q = $("#tQ"); q.focus(); q.setSelectionRange(q.value.length, q.value.length) }, 400) };
-  v.querySelectorAll("[data-tdel]").forEach(b => b.onclick = () => { if (!confirm(`حذف تسعير اللون ${b.dataset.tdel}؟`)) return; delete C.f[b.dataset.tdel]; changed(); go("tint") });
+  v.querySelectorAll("[data-tdel]").forEach(b => b.onclick = () => { if (!confirm(`حذف تسعير اللون ${b.dataset.tdel}؟`)) return; delete C.f[b.dataset.tdel]; delete C.fe[b.dataset.tdel]; changed(); go("tint") });
   $("#tAdd").onclick = () => {
-    const ok = [], bad = [];
+    const ok = [], bad = [], en = $("#tAddEn").checked;
     for (const raw of $("#tAddTxt").value.split(/\n+/)) {
       const T = raw.replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).trim().toUpperCase().split(/\s+/).filter(Boolean); if (!T.length) continue;
       const code = T.shift(), L = T.find(x => TINT_BASES.includes(x)), f = T.filter(x => x !== L).join(" ");
       if (!/^[0-9A-Z-]{1,12}$/.test(code)) { bad.push(raw + " ← الكود"); continue }
       if (!L) { bad.push(raw + " ← ناقص حرف القاعدة A/B/C"); continue }
       const r = tintColorant(C, f); if (r.err) { bad.push(raw + " ← " + r.err); continue }
-      C.f[code] = [L, f]; ok.push(code);
+      if (en) { if (!C.f[code]) { bad.push(raw + " ← ضيف اللون للإيملشن الأول"); continue } C.fe[code] = [L, f] } else C.f[code] = [L, f]; ok.push(code);
     }
     if (ok.length) { changed(); toast(`اتسجّل ${num(ok.length)} لون ✓ – متنساش «حفظ على الموقع»`) }
     go("tint"); if (bad.length) { $("#tAddTxt").value = bad.map(x => x.split(" ← ")[0]).join("\n"); $("#tAddMsg").innerHTML = `<span class="pill warn">${num(bad.length)} سطر فيهم مشكلة:</span> ${bad.map(esc).join(" · ")}` }
