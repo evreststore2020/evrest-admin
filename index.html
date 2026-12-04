@@ -1771,7 +1771,10 @@ codes() {
 },
 settings() {
   const s = D.settings, DN = ["الأحد","الإثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
-  return `${MT_CARD()}<div class="card" style="margin-bottom:16px"><h3>بيانات المحل</h3><div class="grid g3">
+  return `${MT_CARD()}<div class="card" style="margin-bottom:16px"><h3>🔒 إخفاء الأسعار عن غير المسجّلين ${s.hidePrices ? '<span class="pill warn">شغّال</span>' : '<span class="pill grey">مقفول</span>'}</h3>
+    <label class="switch"><input type="checkbox" data-p="settings.hidePrices" ${s.hidePrices ? "checked" : ""}><i></i><b>الأسعار تظهر للمسجّلين بس</b></label>
+    <p class="hint" style="margin-top:8px">لما يشتغل: مكان السعر بيظهر «🔒 سجّل وشوف السعر»${(s.welcome || {}).on ? " – وخد خصم الترحيب" : ""}، والسلة بتتقفل لحد ما الزائر يسجّل، وبعد التسجيل الأسعار تظهر على طول. صفحات المنتجات في جوجل بتفضل بأسعارها. ⚠️ ده إخفاء من الشاشة بس (مش حماية من المنافسين)، وممكن يقلّل الطلبات – جرّبه وقارن من «الحسابات» وAnalytics. بيشتغل بعد «حفظ على الموقع».</p></div>
+  <div class="card" style="margin-bottom:16px"><h3>بيانات المحل</h3><div class="grid g3">
       ${fld("settings.storeName", "اسم المتجر", s.storeName)}
       ${fld("settings.whatsapp", "رقم واتساب الطلبات (بالصيغة الدولية بدون +)", s.whatsapp, "text", 'dir="ltr"')}
       ${fld("settings.phoneDisplay", "رقم الهاتف كما يظهر", s.phoneDisplay, "text", 'dir="ltr"')}
