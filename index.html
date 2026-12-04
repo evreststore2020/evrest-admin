@@ -1798,6 +1798,7 @@ settings() {
         <label class="f"><span>عنوان إنستاباي (اختياري – بيتطلع من الرابط لوحده)</span><input class="in" dir="ltr" data-p="settings.pay.instapayId" value="${esc((s.pay || {}).instapayId || "")}" placeholder="${esc(P.instapayId || "name@instapay")}"></label>
         <label class="f"><span><b>رقم المحفظة</b> (مهم – العميل بيحوّل عليه من أي محفظة)</span><input class="in" dir="ltr" inputmode="tel" data-p="settings.pay.vfNumber" value="${esc(P.vfNumber)}" placeholder="010xxxxxxxx"></label>
         <label class="f"><span>رابط فودافون كاش المباشر (اختياري – بيظهر كاختيار إضافي)</span><input class="in" dir="ltr" data-p="settings.pay.vfUrl" value="${esc(P.vfUrl)}" placeholder="http://vf.eg/vfcash?…"></label>
+        <label class="f"><span>🚚 سطر التوصيل في السلة</span><input class="in" data-p="settings.deliveryNote" maxlength="80" value="${esc(s.deliveryNote || "")}" placeholder="حسب المنطقة – هنأكده معاك"></label>
         <label class="f"><span>نبّهني لو الأسعار ما اتحدّثتش من (يوم)</span><input class="in" type="number" min="1" data-t="num" data-p="settings.pay.staleDays" value="${esc(P.staleDays)}"></label>
         <div class="f"><span>آخر تحديث للأسعار</span><b style="padding:10px 0">${s.priceUpdated ? `${new Date(s.priceUpdated).toLocaleDateString("ar-EG", {day: "numeric", month: "long", year: "numeric"})} (منذ ${num(age)} يوم)` : "لسه مسجّلش – بيتسجل لوحده أول ما تعدّل أي سعر"}</b></div>
       </div>
