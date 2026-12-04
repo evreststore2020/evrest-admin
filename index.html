@@ -267,6 +267,7 @@ body.staff [data-wdel],body.staff [data-mkpro],body.staff [data-rvdel],body.staf
       <button data-v="marketing"><span class="ic">📣</span>التسويق والعروض<span class="badge" id="bdMkt" hidden></span></button>
       <button data-v="partners"><span class="ic">⭐</span>الشركاء والتقييمات<span class="badge" id="bdPart" hidden></span></button>
       <button data-v="products"><span class="ic">🎨</span>المنتجات والأسعار<span class="badge warn" id="bdMissing" hidden></span></button>
+      <button data-v="tint"><span class="ic">🖌️</span>تسعير الألوان</button>
       <button data-v="add"><span class="ic">＋</span>إضافة منتج</button>
       <button data-v="cats"><span class="ic">🗂️</span>الأقسام والمستلزمات</button>
       <button data-v="videos"><span class="ic">▶</span>الفيديوهات</button>
@@ -873,6 +874,7 @@ function validate() {
 }
 $("#publishBtn").onclick = async () => {
   const err = validate(); if (err) return toast(err);
+  if (ADM() && D.tintCfg) D.tint = buildTint(D.tintCfg);
   /* نسبة خصم الترحيب بتتاخد من الكود نفسه (لو اتعدّلت في «أكواد الخصم») */
   if (D.settings.welcome && D.settings.welcome.code) { const c = (D.discountCodes || []).find(x => x.code === D.settings.welcome.code); D.settings.welcome.pct = c && c.active ? +c.percent : null }
   if (MODE === "file") {
@@ -892,11 +894,11 @@ $("#publishBtn").onclick = async () => {
   catch (e) { toast("تعذّر النشر، حاول تاني") }
   refreshTop(); if (view === "home") go("home");
 };
-$("#previewBtn").onclick = () => { const err = validate(); if (err) return toast(err); ls.set(DRAFT, D); window.open("https://everest-paints.com/everest-store/index.html?preview=1", "_blank") };
+$("#previewBtn").onclick = () => { const err = validate(); if (err) return toast(err); if (ADM() && D.tintCfg) D.tint = buildTint(D.tintCfg); ls.set(DRAFT, D); window.open("https://everest-paints.com/everest-store/index.html?preview=1", "_blank") };
 addEventListener("beforeunload", e => { if (D && MODE === "api" && can("products") && dirty()) { e.preventDefault(); e.returnValue = "" } });
 
 /* ================= التنقل ================= */
-const TITLES = {home: "الرئيسية", events: "الطلبات والنشاط", customers: "العملاء المسجلين", club: "نادي إفرست والشركاء", accounts: "الحسابات", sponsors: "الداعمين والنقط", partners: "الشركاء والتقييمات", marketing: "التسويق والعروض",products: "المنتجات والأسعار", add: "إضافة منتج", videos: "الفيديوهات", photos: "صور أعمالنا", catalogs: "الكتالوجات والأفكار", cats: "الأقسام والمستلزمات", packages: "الباقات", reviews: "آراء العملاء", codes: "أكواد الخصم", campaigns: "حملات الخصم", settings: "الإعدادات", team: "فريق العمل والسجل", me: "حسابي", guide: "الاستضافة والمساعدة"};
+const TITLES = {home: "الرئيسية", events: "الطلبات والنشاط", customers: "العملاء المسجلين", club: "نادي إفرست والشركاء", accounts: "الحسابات", sponsors: "الداعمين والنقط", partners: "الشركاء والتقييمات", marketing: "التسويق والعروض",products: "المنتجات والأسعار", tint: "تسعير الألوان", add: "إضافة منتج", videos: "الفيديوهات", photos: "صور أعمالنا", catalogs: "الكتالوجات والأفكار", cats: "الأقسام والمستلزمات", packages: "الباقات", reviews: "آراء العملاء", codes: "أكواد الخصم", campaigns: "حملات الخصم", settings: "الإعدادات", team: "فريق العمل والسجل", me: "حسابي", guide: "الاستضافة والمساعدة"};
 function go(v) {
   if (!TITLES[v]) v = "home"; if (!ADM() && !staffViews().includes(v)) v = staffViews()[0]; view = v; location.hash = v;
   $$("#nav button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
@@ -1186,7 +1188,82 @@ const MT_CARD = () => { const m = D.settings.maint || {}, cur = m.mode || "off",
       <label class="f"><span>يرجع لوحده يوم/ساعة (اختياري)</span><input class="in" type="datetime-local" data-mt-until value="${esc(toLocalDT(m.until))}"></label>
     </div>` : ""}
     <p class="hint" style="margin-top:8px">${cur === "orders" ? "العملاء يتفرجوا عادي، بس الطلب أونلاين بيتقفل ويتحوّل لواتساب، وبيظهر شريط أحمر فوق الموقع." : cur === "full" ? "أي حد يفتح الموقع هيشوف صفحة «الموقع تحت التحديث» وزرار واتساب. إنت تقدر تشوف الموقع عادي من زرار «معاينة»." : "اختار وضع لو بتعمل تعديلات أو صيانة."} 🔒 قاعدة البيانات بترفض أي طلب شراء جديد طول ما الوضع شغّال. <b>بيشتغل بعد «حفظ على الموقع».</b></p></div>` };
+/* 🖌️ تسعير الألوان الفوري
+   tintCfg (خاص بصاحب المحل): أسعار الليستة + التركيبات → tint (عام): أسعار جاهزة للعميل، والمتجر والسيرفر بيحسبوا منها */
+const TINT_PRODUCTS = ["wonderwall-lux", "wonderwall-life", "myhome-rich-matt", "myhome-smooth-silk", "pure-colours-matt", "pure-colours-semigloss", "fenomastic-enamel-matt", "fenomastic-enamel-semigloss", "fenomastic-enamel-gloss"];
+const TINT_BASES = ["A", "B", "C", "Y"], TINT_SIZES = [9, 3, 1];
+const TINT_DEF = {on: true, m: 1.425, k: 3.9508, list: "4/11/2026",
+  cp: {BD: 2848, BS: 1669, BV: 973, FS: 1543, GV: 1688, GS: 2110, GE: 3546, GO: 2606, GI: 2293, HT: 1171, OK: 910, RS: 3075, RB: 840, RE: 3981, SS: 1139, SV: 808, BF: 9365, YC: 4903, RY: 1314},
+  db: {"wonderwall-lux": {A: [2845, 992, 377], B: [2585, 902, 309], C: [2372, 815, 277]},
+    "wonderwall-life": {A: [2901, 1012, 388], B: [2637, 922, 316], C: [2372, 829, 285]},
+    "myhome-rich-matt": {A: [2305, 713, 245], B: [2221, 686, 236], C: [2095, 648, 223], Y: [2807, 867, 299]},
+    "myhome-smooth-silk": {A: [2333, 721, 247], B: [2243, 693, 238], C: [2109, 651, 224], Y: [3181, 982, 337]},
+    "pure-colours-matt": {A: [1895, 586, 202], B: [1820, 563, 194], C: [1705, 528, 180]},
+    "pure-colours-semigloss": {A: [2249, 696, 239], B: [2165, 668, 230], C: [2039, 629, 217]},
+    "fenomastic-enamel-matt": {A: [3650, 1127, 388], B: [3540, 1093, 376], C: [3433, 1060, 365]},
+    "fenomastic-enamel-semigloss": {A: [3866, 1195, 410], B: [3750, 1159, 398], C: [3638, 1124, 383], Y: [null, 1204, 386]},
+    "fenomastic-enamel-gloss": {A: [4016, 1241, 427], B: [3909, 1207, 414], C: [3748, 1158, 397], Y: [null, 1273, 436]}},
+  f: {"1140": ["A", "OK017.47 RB002.24 SS006.64"], "4415": ["A", "FS001 RE002 SV017"], "1866": ["A", "GO008 GI028 RE010 SV001"], "3447": ["A", "OK002.1 RB002 RS003"], "10406": ["A", "GO003 GI248 OK010 RB007.3"], "9912": ["B", "OK004.3 RB001.7 SS021.8"]}};
+const tintCfg = () => { if (!D.tintCfg || typeof D.tintCfg !== "object" || Array.isArray(D.tintCfg)) { D.tintCfg = JSON.parse(JSON.stringify(TINT_DEF)); changed() } const C = D.tintCfg; C.cp = C.cp || {}; C.db = C.db || {}; C.f = C.f || {}; return C };
+/* تكلفة الصبغات لعبوة 9 لتر (للعميل) من التركيبة – أو رسالة غلط */
+function tintColorant(C, formula) {
+  let sum = 0; const T = String(formula || "").toUpperCase().trim().split(/\s+/).filter(Boolean);
+  if (!T.length) return {err: "التركيبة فاضية"};
+  for (const t of T) { const m = t.match(/^([A-Z]{2})(\d+(?:\.\d+)?)$/); if (!m) return {err: `«${t}» مش مفهومة`}; if (!(+C.cp[m[1]] > 0)) return {err: `الصبغة ${m[1]} مش في الليستة`}; sum += +m[2] * +C.cp[m[1]] / 1000 }
+  return {c: Math.round(sum * (+C.k || 0) * 100) / 100};
+}
+function buildTint(C) {
+  const b = {}, c = {}, m = +C.m || 0;
+  for (const [pid, B] of Object.entries(C.db || {})) { const o = {}; for (const L of TINT_BASES) if (Array.isArray(B[L])) o[L] = B[L].map(d => +d > 0 ? Math.round(+d * m) : null); b[pid] = o }
+  for (const [code, [L, f]] of Object.entries(C.f || {})) { const r = tintColorant(C, f); if (r.c != null) c[code] = [L, r.c] }
+  return {on: C.on !== false, upd: new Date().toISOString().slice(0, 10), list: C.list || "", b, c};
+}
+/* نفس حسبة المتجر والسيرفر */
+const tintPrice = (T, pid, si, code) => { const e = T.c[code], bp = e && ((T.b[pid] || {})[e[0]] || [])[si]; return bp > 0 ? Math.ceil(bp + e[1] * TINT_SIZES[si] / 9 - 1e-9) : null };
+let tQ = "", tTry = {code: "1140", pid: "wonderwall-lux", si: 0};
 const VIEWS = {
+tint() {
+  const C = tintCfg(), T = buildTint(C), pn = id => { const p = D.products.find(x => x.id === id); return p ? p.ar : id };
+  const codes = Object.keys(C.f).sort((a, b) => a.localeCompare(b, "en", {numeric: true})).filter(k => !tQ || k.includes(tQ.toUpperCase()));
+  const tp = tintPrice(T, tTry.pid, tTry.si, String(tTry.code || "").toUpperCase().trim());
+  return `<div class="card" style="margin-bottom:16px;border-top:4px solid ${C.on !== false ? "#2e7d32" : "#999"}"><h3>🖌️ تسعير الألوان الفوري ${C.on !== false ? '<span class="pill ok">شغّال</span>' : '<span class="pill grey">متوقف</span>'}</h3>
+      <p class="hint" style="margin-bottom:10px">العميل يختار «🎨 لون» ويكتب كود اللون في السلة ← لو اللون في الجدول تحت، السعر النهائي بيظهر فوراً ويدفع على طول. السعر = (سعر القاعدة + الصبغات حسب التركيبة) × النسبة – نفس حسبة برنامج JCM. أي لون مش في الجدول بيفضل «السعر بعد التأكيد». <b>بيشتغل بعد «حفظ على الموقع».</b></p>
+      <label style="display:flex;gap:8px;align-items:center;margin-bottom:12px;font-weight:600"><input type="checkbox" data-tp="on" ${C.on !== false ? "checked" : ""}> تشغيل التسعير الفوري للألوان</label>
+      <div class="grid g3">
+        <label class="f"><span>نسبة السعر على الليستة (ضريبة 14٪ + مكسبك)</span><input class="in" type="number" step="0.001" min="1" data-tp="m" value="${esc(C.m)}"></label>
+        <label class="f"><span>معامل الصبغات (من JCM – ما تغيّروش)</span><input class="in" type="number" step="0.0001" data-tp="k" value="${esc(C.k)}"></label>
+        <label class="f"><span>تاريخ الليستة</span><input class="in" data-tp="list" value="${esc(C.list || "")}" maxlength="20"></label>
+      </div>
+      <p class="hint" style="margin-top:6px">1.425 = ضريبة 14٪ + مكسب 25٪ (زي JCM). مثال: 1.30 = ضريبة + حوالي 14٪ مكسب.</p></div>
+
+    <div class="card" style="margin-bottom:16px"><h3>🎨 الألوان المسعّرة <span class="pill blue">${num(Object.keys(T.c).length)} لون</span></h3>
+      <p class="hint">من JCM: دوّر على اللون ← اختار أي منتج فينوماستيك ← انسخ سطر <b>Formula</b> وحرف القاعدة (A / B / C). اكتب كل لون في سطر: <span dir="ltr"><b>الكود الحرف التركيبة</b></span></p>
+      <textarea class="in" id="tAddTxt" dir="ltr" rows="3" style="width:100%;font-family:monospace;margin:8px 0" placeholder="1140 A OK017.47 RB002.24 SS006.64&#10;9912 B OK004.3 RB001.7 SS021.8"></textarea>
+      <button class="btn" id="tAdd">＋ أضف / عدّل الألوان</button> <span class="hint" id="tAddMsg"></span>
+      <div style="margin:14px 0 8px"><input class="in" id="tQ" placeholder="🔍 دوّر بالكود" value="${esc(tQ)}" style="max-width:240px"></div>
+      ${codes.length ? `<div class="tbl-wrap"><table class="acc-t"><tr><th>الكود</th><th>القاعدة</th><th>التركيبة</th><th>الصبغات (9 لتر)</th><th>مذهل راقي 9 لتر</th><th></th></tr>${codes.slice(0, 300).map(k => { const [L, f] = C.f[k], r = tintColorant(C, f), pr = tintPrice(T, "wonderwall-lux", 0, k);
+        return `<tr><td dir="ltr"><b>${esc(k)}</b></td><td>${esc(L)}</td><td dir="ltr" style="font-family:monospace;font-size:12px">${esc(f)}</td><td>${r.err ? `<span class="pill warn">${esc(r.err)}</span>` : money(r.c)}</td><td>${pr ? money(pr) : "—"}</td><td><button class="btn sm light" data-tdel="${esc(k)}">حذف</button></td></tr>` }).join("")}</table></div>${codes.length > 300 ? `<p class="hint">ظاهر أول 300 – دوّر بالكود.</p>` : ""}` : `<p class="hint">مفيش ألوان${tQ ? " بالكود ده" : ""}.</p>`}
+    </div>
+
+    <div class="card" style="margin-bottom:16px"><h3>🧮 جرّب سعر</h3>
+      <div class="grid g3">
+        <label class="f"><span>كود اللون</span><input class="in" id="tTryCode" dir="ltr" value="${esc(tTry.code)}"></label>
+        <label class="f"><span>المنتج</span><select class="in" id="tTryP">${Object.keys(C.db).map(id => `<option value="${esc(id)}" ${id === tTry.pid ? "selected" : ""}>${esc(pn(id))}</option>`).join("")}</select></label>
+        <label class="f"><span>العبوة</span><select class="in" id="tTryS">${TINT_SIZES.map((s, i) => `<option value="${i}" ${i === tTry.si ? "selected" : ""}>${s} لتر (JCM)</option>`).join("")}</select></label>
+      </div>
+      <p style="margin-top:10px;font-size:18px">${tp ? `السعر للعميل: <b>${money(tp)}</b>` : `<span class="hint">اللون ده مش متسعّر، أو المنتج مالوش قاعدة ${esc((T.c[String(tTry.code).toUpperCase().trim()] || [])[0] || "")} بالمقاس ده.</span>`}</p>
+      <p class="hint">قارنه بـ Net Price في JCM لنفس اللون والعبوة (ممكن فرق جنيه للتقريب).</p>
+    </div>
+
+    <div class="card" style="margin-bottom:16px"><h3>🧪 أسعار الصبغات (سعر الليستة)</h3>
+      <div class="grid g3" style="grid-template-columns:repeat(auto-fill,minmax(110px,1fr))">${Object.keys(C.cp).map(k => `<label class="f"><span dir="ltr">${esc(k)}</span><input class="in" type="number" min="0" data-tcp="${esc(k)}" value="${esc(C.cp[k])}"></label>`).join("")}</div>
+    </div>
+
+    <div class="card"><h3>🪣 أسعار القواعد (سعر الليستة للتاجر – من غير ضريبة)</h3>
+      <p class="hint">العبوات: 9 لتر (عبوة المحل 8 أو 9 لتر) · 3 لتر (عبوة 2.5 أو 3 لتر) · 1 لتر (عبوة 0.9 لتر). السعر للعميل = الرقم × ${esc(C.m)}.</p>
+      <div class="tbl-wrap"><table class="acc-t"><tr><th>المنتج</th><th>القاعدة</th>${TINT_SIZES.map(s => `<th>${s} لتر</th>`).join("")}</tr>${Object.entries(C.db).map(([id, B]) => TINT_BASES.filter(L => B[L]).map((L, j) => `<tr>${j === 0 ? `<td rowspan="${TINT_BASES.filter(x => B[x]).length}"><b>${esc(pn(id))}</b></td>` : ""}<td>${L}</td>${TINT_SIZES.map((s, i) => `<td><input class="in" type="number" min="0" style="width:90px" data-tdb="${esc(id)}|${L}|${i}" value="${esc(B[L][i] ?? "")}"><br><small class="hint">${+B[L][i] > 0 ? money(Math.round(B[L][i] * C.m)) : "—"}</small></td>`).join("")}</tr>`).join("")).join("")}</table></div>
+    </div>`;
+},
 me() {
   return `<div class="card" style="margin-bottom:16px"><h3>👤 حسابك</h3>
       <p>داخل بـ <b dir="ltr">${esc((SBC && SBC.session && SBC.session.email) || "")}</b> ${ADM() ? '<span class="pill ok">صاحب المحل</span>' : '<span class="pill blue">موظف</span>'}</p>
@@ -1887,6 +1964,34 @@ guide() {
 
 /* ================= تفاعلات كل شاشة ================= */
 const AFTER = {
+tint() {
+  const C = tintCfg(), v = $("#view");
+  const num0 = x => x === "" ? null : +x;
+  /* #view ثابت بين الشاشات: المستمع بيتسجّل مرة واحدة بس */
+  if (!window.__tintBound) window.__tintBound = true, v.addEventListener("change", e => { if (view !== "tint") return; const t = e.target, C = tintCfg();
+    if (t.dataset.tp) { C[t.dataset.tp] = t.type === "checkbox" ? t.checked : t.type === "number" ? +t.value : t.value.trim(); changed(); go("tint") }
+    else if (t.dataset.tcp) { C.cp[t.dataset.tcp] = +t.value || 0; changed(); go("tint") }
+    else if (t.dataset.tdb) { const [id, L, i] = t.dataset.tdb.split("|"); C.db[id][L][+i] = num0(t.value); changed(); go("tint") }
+    else if (t.id === "tTryP") { tTry.pid = t.value; go("tint") }
+    else if (t.id === "tTryS") { tTry.si = +t.value; go("tint") }
+    else if (t.id === "tTryCode") { tTry.code = t.value; go("tint") }
+  });
+  $("#tQ").oninput = e => { tQ = e.target.value.trim(); clearTimeout(window.__tq); window.__tq = setTimeout(() => { go("tint"); const q = $("#tQ"); q.focus(); q.setSelectionRange(q.value.length, q.value.length) }, 400) };
+  v.querySelectorAll("[data-tdel]").forEach(b => b.onclick = () => { if (!confirm(`حذف تسعير اللون ${b.dataset.tdel}؟`)) return; delete C.f[b.dataset.tdel]; changed(); go("tint") });
+  $("#tAdd").onclick = () => {
+    const ok = [], bad = [];
+    for (const raw of $("#tAddTxt").value.split(/\n+/)) {
+      const T = raw.replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).trim().toUpperCase().split(/\s+/).filter(Boolean); if (!T.length) continue;
+      const code = T.shift(), L = T.find(x => TINT_BASES.includes(x)), f = T.filter(x => x !== L).join(" ");
+      if (!/^[0-9A-Z-]{1,12}$/.test(code)) { bad.push(raw + " ← الكود"); continue }
+      if (!L) { bad.push(raw + " ← ناقص حرف القاعدة A/B/C"); continue }
+      const r = tintColorant(C, f); if (r.err) { bad.push(raw + " ← " + r.err); continue }
+      C.f[code] = [L, f]; ok.push(code);
+    }
+    if (ok.length) { changed(); toast(`اتسجّل ${num(ok.length)} لون ✓ – متنساش «حفظ على الموقع»`) }
+    go("tint"); if (bad.length) { $("#tAddTxt").value = bad.map(x => x.split(" ← ")[0]).join("\n"); $("#tAddMsg").innerHTML = `<span class="pill warn">${num(bad.length)} سطر فيهم مشكلة:</span> ${bad.map(esc).join(" · ")}` }
+  };
+},
 campaigns() {
   if (!CAMPS) { loadCamps(); return }
   const rt = $("#cpRetry"); if (rt) rt.onclick = () => { CAMPS = null; go("campaigns") };
