@@ -442,9 +442,10 @@ function sponsorList() {
   const NONE = {n: "لسه ما وصلش", min: 0, pct: 0}, tierOf = s => T.filter(t => s >= t.min).pop() || NONE;
   /* نصيب المنتجات اللي بتكسب نقط من الطلب (المقفولة من كارت المنتج ما بتتحسبش) */
   const noP = new Set(D.settings.noPoints || []), byName = new Map(D.products.map(p => [p.ar, p.id]));
-  const share = e => { const L = (e.pay.lines || []).map(l => ({id: l.id || byName.get(l.name) || "", sum: l.sum})); if (!L.length || !noP.size) return 1;
+  /* التوصيل مش بيدخل في العمولة */
+  const share = e => { const L = (e.pay.lines || []).map(l => ({id: l.id || byName.get(l.name) || "", sum: l.sum})); if (!L.length || (!noP.size && !L.some(l => l.id === "delivery"))) return 1;
     const known = L.filter(l => l.sum != null), base = known.length ? known : L, w = l => known.length ? +l.sum || 0 : 1, tot = base.reduce((a, l) => a + w(l), 0);
-    return tot ? base.filter(l => !noP.has(l.id)).reduce((a, l) => a + w(l), 0) / tot : 1 };
+    return tot ? base.filter(l => !noP.has(l.id) && l.id !== "delivery").reduce((a, l) => a + w(l), 0) / tot : 1 };
   const mem = new Map(clubList().map(m => [nph(m.phone), m])), cus = new Map(customers().filter(c => c.phone).map(c => [nph(c.phone), c]));
   const map = new Map();
   const add = r => { let s = map.get(r); if (!s) { const m = mem.get(r), c = cus.get(r); map.set(r, s = {phone: r, name: (m && m.name) || (c && c.name) || "", type: (m && m.type) || (c && c.ctype) || "", member: m, orders: [], buyers: new Set(), sales: 0, earned: 0, open: 0, moves: [], adj: 0}) } return s };
@@ -1164,6 +1165,9 @@ document.addEventListener("input", e => {
     let v = el.type === "checkbox" ? el.checked : readField(el);
     if (el.dataset.t === "slots") v = String(el.value).split(/[,،\s]+/).filter(x => /^\d{1,2}:\d{2}$/.test(x));
     if (el.dataset.t === "days") v = [...el.closest(".daysel").querySelectorAll("input:checked")].map(x => +x.value);
+    /* مناطق التوصيل: كل سطر «المنطقة = السعر» */
+    if (el.dataset.t === "zones") v = String(el.value).split(/\n/).map(l => l.match(/^\s*(.+?)\s*[=:–-]\s*([\d٠-٩.]+)\s*$/)).filter(Boolean)
+      .map(m => ({n: m[1].slice(0, 60), p: +m[2].replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d))})).filter(z => z.p >= 0 && z.n !== "__p" && z.n !== "__o");
     setPath(el.dataset.p, v === "" && el.dataset.null ? null : v); changed();
   }
 });
@@ -1953,6 +1957,14 @@ settings() {
       </div>
       <p class="hint" style="margin-top:10px">العميل بيشوف الرابط والعنوان بعد ما يأكد طلبه بس، ومش ظاهرين في أي مكان تاني في المتجر. التعديلات بتشتغل بعد «حفظ على الموقع».</p>
     </div>` })()}
+    ${(() => { const DL = s.delivery || {}, Z = Array.isArray(DL.zones) ? DL.zones : [];
+      return `<div class="card" style="margin-bottom:16px"><h3>🚚 أسعار التوصيل ${Z.length ? `<span class="pill">${num(Z.length)} منطقة</span>` : '<span class="pill grey">مقفول</span>'}</h3>
+      <p class="hint" style="margin-bottom:10px">اكتب كل منطقة في سطر: <b>اسم المنطقة = السعر</b> (مثلاً «المرج = 30»، و0 = مجاناً). العميل بيختار منطقته في السلة، والتوصيل بيتضاف على الإجمالي وعلى المبلغ اللي بيدفعه أونلاين. لو منطقته مش في القايمة يختار «منطقة تانية» والتوصيل يتأكد معاه. لو القايمة فاضية السلة بتفضل زي ما هي.</p>
+      <div class="grid g3">
+        <label class="f" style="grid-column:1/-1"><span>المناطق والأسعار</span><textarea class="in" rows="6" data-p="settings.delivery.zones" data-t="zones" placeholder="المرج = 30&#10;عين شمس = 50&#10;مدينة نصر = 70">${esc(Z.map(z => `${z.n} = ${z.p}`).join("\n"))}</textarea></label>
+        ${fld("settings.delivery.free", "توصيل مجاني للطلبات من (ج.م) – فاضي = مفيش", DL.free, "number", 'data-null="1" min="0"')}
+        <label class="switch" style="align-self:end"><input type="checkbox" data-p="settings.delivery.pickup" ${DL.pickup ? "checked" : ""}><i></i>اختيار «استلام من المحل» (مجاناً)</label>
+      </div><p class="hint" style="margin-top:8px">بيشتغل بعد «حفظ على الموقع». السيرفر بيحسب التوصيل بنفس الأسعار، فمحدش يقدر يغيّره من عنده.</p></div>` })()}
     <div class="card" style="margin-bottom:16px"><h3>صفحات التواصل الاجتماعي</h3>
       <p class="hint" style="margin-bottom:12px">كل المنصات ظاهرة في الشريط الأزرق في المتجر. المنصة اللي مالهاش رابط بتظهر باهتة ومش بتفتح، وأول ما تحط رابطها وتحفظ بتشتغل. الرابط لازم يبدأ بـ https://</p>
       <div class="grid g3">${[["facebook", "فيسبوك", "https://facebook.com/…"], ["instagram", "إنستجرام", "https://instagram.com/…"], ["tiktok", "تيك توك", "https://tiktok.com/@…"], ["youtube", "يوتيوب", "https://youtube.com/@…"], ["whatsapp", "واتساب (اختياري – بيستخدم رقم الطلبات لو فاضي)", "https://wa.me/…"], ["x", "إكس (تويتر)", "https://x.com/…"], ["snapchat", "سناب شات", "https://snapchat.com/add/…"], ["threads", "ثريدز", "https://threads.net/@…"], ["telegram", "تيليجرام", "https://t.me/…"], ["linkedin", "لينكد إن", "https://linkedin.com/company/…"], ["pinterest", "بنترست", "https://pinterest.com/…"]]
