@@ -1165,9 +1165,6 @@ document.addEventListener("input", e => {
     let v = el.type === "checkbox" ? el.checked : readField(el);
     if (el.dataset.t === "slots") v = String(el.value).split(/[,،\s]+/).filter(x => /^\d{1,2}:\d{2}$/.test(x));
     if (el.dataset.t === "days") v = [...el.closest(".daysel").querySelectorAll("input:checked")].map(x => +x.value);
-    /* مناطق التوصيل: كل سطر «المنطقة = السعر» */
-    if (el.dataset.t === "zones") v = String(el.value).split(/\n/).map(l => l.match(/^\s*(.+?)\s*[=:–-]\s*([\d٠-٩.]+)\s*$/)).filter(Boolean)
-      .map(m => ({n: m[1].slice(0, 60), p: +m[2].replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d))})).filter(z => z.p >= 0 && z.n !== "__p" && z.n !== "__o");
     setPath(el.dataset.p, v === "" && el.dataset.null ? null : v); changed();
   }
 });
@@ -1959,9 +1956,16 @@ settings() {
     </div>` })()}
     ${(() => { const DL = s.delivery || {}, Z = Array.isArray(DL.zones) ? DL.zones : [];
       return `<div class="card" style="margin-bottom:16px"><h3>🚚 أسعار التوصيل ${Z.length ? `<span class="pill">${num(Z.length)} منطقة</span>` : '<span class="pill grey">مقفول</span>'}</h3>
-      <p class="hint" style="margin-bottom:10px">اكتب كل منطقة في سطر: <b>اسم المنطقة = السعر</b> (مثلاً «المرج = 30»، و0 = مجاناً). العميل بيختار منطقته في السلة، والتوصيل بيتضاف على الإجمالي وعلى المبلغ اللي بيدفعه أونلاين. لو منطقته مش في القايمة يختار «منطقة تانية» والتوصيل يتأكد معاه. لو القايمة فاضية السلة بتفضل زي ما هي.</p>
+      <p class="hint" style="margin-bottom:10px">ضيف كل منطقة بتوصّلها وسعر التوصيل ليها (0 = مجاناً)، وتقدر تعدّل أو تحذف أي منطقة في أي وقت. العميل بيختار منطقته في السلة، والتوصيل بيتضاف على الإجمالي وعلى المبلغ اللي بيدفعه أونلاين. لو منطقته مش في القايمة يختار «منطقة تانية» والتوصيل يتأكد معاه. لو مفيش مناطق السلة بتفضل زي ما هي.</p>
+      <div style="margin-bottom:10px">
+        ${Z.length ? `<div style="font-size:13px;font-weight:700;padding:0 2px 4px">المنطقة – سعر التوصيل (ج.م)</div>` : ""}
+        ${Z.map((z, i) => `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)">
+          <input class="in" style="flex:1 1 170px;min-width:0" data-p="settings.delivery.zones.${i}.n" maxlength="60" value="${esc(z.n || "")}" placeholder="مثلاً: المرج" aria-label="اسم المنطقة">
+          <input class="in" style="width:110px;flex:none" type="number" min="0" step="1" inputmode="numeric" data-t="num" data-null="1" data-p="settings.delivery.zones.${i}.p" value="${esc(z.p ?? "")}" placeholder="30" aria-label="سعر التوصيل">
+          <button class="btn red sm" style="width:64px;flex:none" type="button" data-zdel="${i}">حذف</button></div>`).join("")}
+        ${Z.length ? "" : `<p class="hint" style="padding:8px 2px">لسه مفيش مناطق – التوصيل بيتأكد مع كل عميل على واتساب.</p>`}</div>
+      <button class="btn" type="button" data-zadd="1" style="margin-bottom:14px">＋ إضافة منطقة</button>
       <div class="grid g3">
-        <label class="f" style="grid-column:1/-1"><span>المناطق والأسعار</span><textarea class="in" rows="6" data-p="settings.delivery.zones" data-t="zones" placeholder="المرج = 30&#10;عين شمس = 50&#10;مدينة نصر = 70">${esc(Z.map(z => `${z.n} = ${z.p}`).join("\n"))}</textarea></label>
         ${fld("settings.delivery.free", "توصيل مجاني للطلبات من (ج.م) – فاضي = مفيش", DL.free, "number", 'data-null="1" min="0"')}
         <label class="switch" style="align-self:end"><input type="checkbox" data-p="settings.delivery.pickup" ${DL.pickup ? "checked" : ""}><i></i>اختيار «استلام من المحل» (مجاناً)</label>
       </div><p class="hint" style="margin-top:8px">بيشتغل بعد «حفظ على الموقع». السيرفر بيحسب التوصيل بنفس الأسعار، فمحدش يقدر يغيّره من عنده.</p></div>` })()}
@@ -2698,6 +2702,15 @@ function bindItems() {
   });
 }
 addEventListener("hashchange", () => { if (D && location.hash.slice(1) !== view) go(location.hash.slice(1)) });
+/* مناطق التوصيل: إضافة / حذف */
+document.addEventListener("click", e => {
+  const a = e.target.closest("[data-zadd]"), d = e.target.closest("[data-zdel]"); if (!a && !d) return;
+  const S = D.settings, DL = S.delivery = S.delivery && typeof S.delivery === "object" ? S.delivery : {}; DL.zones = Array.isArray(DL.zones) ? DL.zones : [];
+  if (a) DL.zones.push({n: "", p: null});
+  else { const z = DL.zones[+d.dataset.zdel]; if (!confirm(`حذف منطقة «${(z && z.n) || "بدون اسم"}»؟`)) return; DL.zones.splice(+d.dataset.zdel, 1) }
+  changed(); const y = scrollY; go(view); scrollTo(0, y);
+  if (a) { const L = $$("[data-p$='.n'][data-p^='settings.delivery.zones.']"); if (L.length) L[L.length - 1].focus() }
+});
 </script>
 </body>
 </html>
