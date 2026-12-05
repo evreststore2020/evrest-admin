@@ -873,6 +873,36 @@ function validate() {
   }
   return null;
 }
+/* 🛍️ جوجل شوبينج: ملف المنتجات (XML) بأسعار الموقع – بيتحدّث مع كل «حفظ على الموقع» */
+const FEED_IMG = id => `https://cdn-pim.jotun.com/images/ProductImages/${id}/1300x1334/${id}.png?width=800`;
+function feedItems() {
+  const S = D.settings || {}, base = (/^https:\/\//.test(S.siteUrl || "") ? S.siteUrl : "https://everest-paints.com/everest-store/").replace(/\/?$/, "/");
+  const J = p => !p.brand || /^(jotun|جوتن)$/i.test(String(p.brand).trim()), out = [];
+  for (const p of D.products || []) {
+    if (p.active === false || !p.id) continue;
+    const img = p.img ? FEED_IMG(p.img) : /^https:\/\//.test(p.image || "") ? p.image : p.image ? base + p.image : ""; if (!img) continue;
+    const L = p.packs && p.packs.length ? p.packs : (p.sizes || []).map(s => ({s, u: p.u, p: p.price != null ? +(p.price * s).toFixed(2) : null}));
+    const P = L.filter(k => +k.p > 0 && k.v !== "ألوان خاصة"), brand = J(p) ? "Jotun" : String(p.brand).trim(), u0 = String(p.u || "لتر").trim() || "لتر";
+    const name = `${J(p) ? "جوتن " : brand + " "}${p.ar}${p.en ? " " + p.en : ""}`, desc = [p.d || p.ar, ...(p.f || [])].filter(Boolean).join(" – ");
+    const ids = new Set(), one = (id, title, price, link, size) => { while (ids.has(id)) id += "x"; ids.add(id); out.push({id: id.slice(0, 50), title: title.slice(0, 150), desc: desc.slice(0, 4900), link, img, price: Math.round(+price * 100) / 100, brand, group: P.length > 1 ? p.id : "", size, type: p.cat || ""}) };
+    if (P.length) for (const k of P) { const key = `${k.s}${k.u}${k.v ? "~" + k.v : ""}`, lbl = `${k.s} ${String(k.u || u0)}${k.v && k.v !== "أبيض" ? " " + k.v : ""}`;
+      one(`${p.id}-${String(k.s).replace(/\./g, "_")}`, `${name} – ${lbl}`, k.p, `${base}product.html?id=${encodeURIComponent(p.id)}&pack=${encodeURIComponent(key)}`, lbl) }
+    else if (!L.length && +p.price > 0) one(p.id, `${name} – لكل ${u0}`, p.price, `${base}product.html?id=${encodeURIComponent(p.id)}`, u0);
+  }
+  return out;
+}
+function feedXML() {
+  const x = s => String(s ?? "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const S = D.settings || {}, I = feedItems();
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel><title>${x(S.storeName || "إفرست للدهانات")}</title><link>${x(S.siteUrl || "https://everest-paints.com/everest-store/")}</link><description>منتجات جوتن – إفرست للدهانات</description>\n` +
+    I.map(i => `<item><g:id>${x(i.id)}</g:id><g:title>${x(i.title)}</g:title><g:description>${x(i.desc)}</g:description><g:link>${x(i.link)}</g:link><g:image_link>${x(i.img)}</g:image_link><g:availability>in_stock</g:availability><g:price>${i.price.toFixed(2)} EGP</g:price><g:condition>new</g:condition><g:brand>${x(i.brand)}</g:brand><g:identifier_exists>no</g:identifier_exists>${i.group ? `<g:item_group_id>${x(i.group)}</g:item_group_id>` : ""}<g:size>${x(i.size)}</g:size>${i.type ? `<g:product_type>${x(i.type)}</g:product_type>` : ""}</item>`).join("\n") + `\n</channel></rss>\n`;
+}
+const FEED_URL = () => SBC ? SBC.publicUrl("feeds", "google.xml") : "";
+async function pushFeed() {
+  if (!SBC || !ADM()) return false;
+  try { const f = new File([feedXML()], "google.xml", {type: "application/xml"}); try { await SBC.removeFile("feeds", "google.xml") } catch (e) {} await SBC.upload("feeds", "google.xml", f); return true }
+  catch (e) { console.warn("feed:", e.message); return false }
+}
 $("#publishBtn").onclick = async () => {
   const err = validate(); if (err) return toast(err);
   if (ADM() && D.tintCfg) D.tint = buildTint(D.tintCfg);
@@ -891,7 +921,7 @@ $("#publishBtn").onclick = async () => {
     refreshTop(); go(view); return;
   }
   $("#publishBtn").disabled = true; $("#publishBtn").textContent = "جاري النشر…";
-  try { const r = await api("save", {data: D}); if (!r.ok) throw 0; PUB = JSON.stringify(D); ls.del(DRAFT); toast("تم الحفظ ✓ التعديلات ظاهرة على الموقع") }
+  try { const r = await api("save", {data: D}); if (!r.ok) throw 0; PUB = JSON.stringify(D); ls.del(DRAFT); toast("تم الحفظ ✓ التعديلات ظاهرة على الموقع"); pushFeed() }
   catch (e) { toast("تعذّر النشر، حاول تاني") }
   refreshTop(); if (view === "home") go("home");
 };
@@ -1993,7 +2023,10 @@ settings() {
       ${fld("settings.googleReviewCount", "عدد التقييمات على جوجل", s.googleReviewCount, "number", 'data-null="1"')}
       ${fld("settings.ga4Id", "Google Analytics 4 (G-XXXX)", s.ga4Id, "text", 'dir="ltr"')}
       ${fld("settings.fbPixelId", "Facebook Pixel ID", s.fbPixelId, "text", 'dir="ltr"')}
-    </div><p class="hint" style="margin-top:10px">بعد تغيير الدومين أو التقييم أو إضافة منتجات، شغّل <code>node tools/build.js</code> مرة لتحديث صفحات المنتجات لجوجل.</p></div>
+    </div><p class="hint" style="margin-top:10px">بعد تغيير الدومين أو التقييم أو إضافة منتجات، شغّل <code>node tools/build.js</code> مرة لتحديث صفحات المنتجات لجوجل.</p>
+      ${SBC && ADM() ? `<div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--line)"><b>🛍️ جوجل شوبينج (Merchant Center)</b>
+        <p class="hint" style="margin:6px 0 10px">ملف بكل منتجاتك وعبواتها وأسعارها (${num(feedItems().length)} عبوة)، بيتحدّث لوحده مع كل «حفظ على الموقع». في Merchant Center اختار <b>إضافة منتجات من ملف ← رابط (Scheduled fetch)</b> والصق الرابط ده، واختار التحديث كل يوم.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input class="in" dir="ltr" readonly value="${esc(FEED_URL())}" style="flex:1 1 260px" onclick="this.select()"><button class="btn sm" type="button" id="feedCopy">نسخ الرابط</button><button class="btn light sm" type="button" id="feedNow">تحديث الملف دلوقتي</button></div></div>` : ""}</div>
     <div class="card" style="margin-bottom:16px"><h3>الباقات</h3><div class="grid g3">${fld("settings.wallFactor", "معامل مساحة الجدران (جدران = مساحة الشقة × المعامل)", s.wallFactor, "number", 'step="0.1"')}</div></div>
     <div class="card" style="margin-bottom:16px"><h3>📝 خانات التسجيل الإضافية</h3>
       <p class="hint" style="margin-bottom:12px">الخانات اللي بتفتح حسب نوع العميل في شاشة التسجيل. اختار لكل خانة: <b>اختياري</b> أو <b>إجباري</b> أو <b>مخفي</b>. الاسم والإيميل والموبايل والمنطقة والنوع إجباري دايماً.</p>
@@ -2702,6 +2735,11 @@ function bindItems() {
   });
 }
 addEventListener("hashchange", () => { if (D && location.hash.slice(1) !== view) go(location.hash.slice(1)) });
+/* جوجل شوبينج: نسخ الرابط / تحديث الملف */
+document.addEventListener("click", async e => {
+  if (e.target.closest("#feedCopy")) { try { await navigator.clipboard.writeText(FEED_URL()); toast("اتنسخ ✓") } catch (x) { prompt("انسخ الرابط:", FEED_URL()) } }
+  if (e.target.closest("#feedNow")) { const b = e.target.closest("#feedNow"); b.disabled = true; b.textContent = "جاري التحديث…"; const ok = await pushFeed(); b.disabled = false; b.textContent = "تحديث الملف دلوقتي"; toast(ok ? `اتحدّث ✓ (${num(feedItems().length)} عبوة)` : "ما اتحدّثش – اتأكد إن ملف supabase-feed.sql اتشغّل") }
+});
 /* مناطق التوصيل: إضافة / حذف */
 document.addEventListener("click", e => {
   const a = e.target.closest("[data-zadd]"), d = e.target.closest("[data-zdel]"); if (!a && !d) return;
