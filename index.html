@@ -1212,6 +1212,8 @@ const TINT_GROUPS = {
   lp: {n: "ليدي بيرل", ids: ["ld-pearl"]},
   lv: {n: "ليدي رويال فلفيت", ids: ["ld-velvet"]},
   lm: {n: "ليدي ميتلك ساند", ids: ["ld-metallic-sand"]},
+  /* k: صبغة العبوة = تكلفة 9 لتر × k ÷ 9 بدل 1 لتر (جليز: JCM بيحسبها نص لتر والعبوة 0.45) */
+  lg: {n: "ليدي جليز", ids: ["ld-glaze"], k: 0.5},
   ws: {n: "صبغة وود شيلد (داخلي / خارجي)", ids: ["woodshield-stain-int", "woodshield-stain-ext"]}};
 /* منتجات JCM بيحسب صبغتها على اللترات الحقيقية للعبوة: [الكبيرة، الوسط، الصغيرة] */
 const TINT_RL = {"ld-romano": [10, 4, 1]};
@@ -1255,6 +1257,7 @@ const TINT_DEF = {on: true, m: 1.425, k: 3.9508, list: "4/11/2026",
     "ld-pearl": {PEARL: [null, 1823.86, 626.67]},
     "ld-velvet": {DESIGN: [null, 2651.23, 904.56]},
     "ld-metallic-sand": {DESIGN: [null, null, 888.42]},
+    "ld-glaze": {C: [null, null, 229.47]},
     /* وود شيلد: نفس تركيبة الداخلي والخارجي، عبوات JCM 1 و3 لتر */
     "woodshield-stain-int": {YELLOW: [null, 1299.65, 420.35]},
     "woodshield-stain-ext": {YELLOW: [null, 1400, 453.33]}},
@@ -1278,7 +1281,7 @@ function buildTint(C) {
   /* الخارجي: 0 = نفس تركيبة الداخلي (عشان الحجم) */
   const g = {}, x = {};
   for (const [gk, G] of Object.entries(TINT_GROUPS)) {
-    const o = {}; for (const [code, [L, f]] of Object.entries((C.fg || {})[gk] || {})) { const r = tintColorant(C, f); if (r.c != null) o[code] = c[code] && c[code][0] === L && c[code][1] === r.c ? 0 : [L, r.c] }
+    const o = {}; for (const [code, [L, f]] of Object.entries((C.fg || {})[gk] || {})) { const r = tintColorant(C, f); if (r.c != null) { const cv = G.k ? Math.round(r.c * G.k * 100) / 100 : r.c; o[code] = c[code] && c[code][0] === L && c[code][1] === cv ? 0 : [L, cv] } }
     if (Object.keys(o).length) { x[gk] = o; for (const id of G.ids) if (b[id]) g[id] = gk }
   }
   return {on: C.on !== false, upd: new Date().toISOString().slice(0, 10), list: C.list || "", b, c, e, eg: TINT_ENAMEL.filter(id => b[id]), fx: C.fx !== false, g, x, t10: TINT_TEN.filter(id => b[id]), rl: Object.keys(TINT_RL).filter(id => b[id])};
