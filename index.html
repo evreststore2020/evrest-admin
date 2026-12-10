@@ -363,6 +363,8 @@ const priced = p => hasPack(p) ? p.packs.some(k => k.p != null) : p.price != nul
 const packLbl = k => `${num(k.s)} ${k.u || "لتر"}${k.v ? " – " + k.v : ""}`;
 const TYPES = {order: ["🛒", "طلب شراء", "blue"], booking: ["📅", "حجز معاينة", "ok"], package: ["🏠", "طلب باقة", "warn"], wholesale: ["🏗️", "تسجيل مقاول", "grey"], colour_combo: ["🎨", "تنسيق ألوان", "grey"], contact: ["✉️", "تواصل", "grey"]};
 const STATUSES = ["جديد", "تم التواصل", "جاري التنفيذ", "مكتمل", "ملغي"];
+/* أماكن المشاريع في «أعمالنا» (لازم تطابق ROOMS في assets/app.js) */
+const PJ_ROOMS = [["", "— مش محدد —"], ["living", "صالة وريسبشن"], ["bedroom", "أوض نوم"], ["kids", "أوض أطفال"], ["kitchen", "مطابخ وحمامات"], ["office", "مكاتب"], ["exterior", "واجهات"], ["commercial", "محلات وتجاري"]];
 /* الدفع (لازم يطابق الافتراضي في assets/app.js) */
 const PAY_DEF = {instant: true, instapay: true, vf: true, cod: false, instapayUrl: "https://ipn.eg/S/hanynagehgreece/instapay/9oN3kI", instapayId: "", vfUrl: "http://vf.eg/vfcash?id=mt&qrId=cKYVtm", vfNumber: "", staleDays: 30};
 const payCfg = () => { const p = Object.assign({}, PAY_DEF, (D && D.settings && D.settings.pay) || {}); if (!p.instapayId) { const m = String(p.instapayUrl || "").match(/\/S\/([^/]+)\/instapay/i); if (m) p.instapayId = m[1] + "@instapay" } return p };
@@ -380,6 +382,11 @@ const finalOf = e => { const y = e.pay || {}; return y.final != null ? +y.final 
 /* حركات الفلوس للطلب (والطلبات القديمة اللي اتسجّل فيها مدفوع من غير تفاصيل) */
 const payList = e => { const y = e.pay || {}; if (Array.isArray(y.payments) && y.payments.length) return y.payments; return +y.paid > 0 ? [{a: +y.paid, m: y.method === "vf" || y.method === "instapay" ? y.method : "cash", at: e.date, r: "", legacy: true}] : [] };
 /* بيانات الدفع جاية من زائر مجهول: بنقبل قيم معروفة وأرقام بس */
+/* بيانات الحجز: رقم الحجز + صور المكان + الفني المطلوب */
+function safeBook(y) {
+  if (!y || typeof y !== "object" || Array.isArray(y)) return null;
+  return {no: /^BK-\d{4}-[A-Z0-9]{4,6}$/.test(y.no) ? y.no : "", photos: Array.isArray(y.photos) ? y.photos.filter(p => typeof p === "string" && /^b\/[0-9a-f-]{36}\/[1-4]\.(jpg|png|webp)$/.test(p)).slice(0, 4) : [], pro: typeof y.pro === "string" && /^[0-9a-f-]{36}$/.test(y.pro) ? y.pro : "", pro_name: typeof y.pro_name === "string" ? y.pro_name.slice(0, 80) : ""};
+}
 function safePay(y) {
   if (!y || typeof y !== "object" || Array.isArray(y)) return null;
   const nm = v => { if (v === null || v === undefined || v === "" || typeof v === "object") return null; const n = Number(v); return Number.isFinite(n) && n >= 0 ? n : null };
@@ -602,7 +609,7 @@ async function sbApi(action, x = {}) {
           let type = r.type, det = r.details || "";
           /* عملاء اتسجلوا قبل تحديث قاعدة البيانات بيتسجلوا كـ"تواصل" بعلامة */
           if (type === "contact" && /^(👤 تسجيل عميل|🔑 دخول عميل)/.test(det)) { type = det.startsWith("👤") ? "signup" : "login"; det = det.replace(/^[^\n]*\n?/, "") }
-          return {id: r.id, date: r.created_at, type, status: r.status, name: r.name || "", phone: r.phone || "", area: r.area || "", total: r.total ?? "", details: det, pay: safePay(r.pay)};
+          return {id: r.id, date: r.created_at, type, status: r.status, name: r.name || "", phone: r.phone || "", area: r.area || "", total: r.total ?? "", details: det, pay: r.type === "booking" ? safeBook(r.pay) : safePay(r.pay)};
         })};
       }
       case "status": await SBC.update("orders", "id=eq." + encodeURIComponent(x.id), {status: String(x.status).slice(0, 30)}); return {ok: true};
@@ -657,6 +664,7 @@ async function sbApi(action, x = {}) {
       case "rewardAdd": await SBC.insert("rewards", x.row); return {ok: true};
       case "rewardDel": await SBC.del("rewards", "id=eq." + encodeURIComponent(x.id)); return {ok: true};
       case "docUrl": return {ok: true, url: await SBC.sign("docs", x.path, 600)};
+      case "visitUrl": if (!/^b\/[0-9a-f-]{36}\/[1-4]\.(jpg|png|webp)$/.test(String(x.path || ""))) return {ok: false, error: "bad path"}; return {ok: true, url: await SBC.sign("visits", x.path, 600)};
       case "ticker": await SBC.upsert("site_data", [{key: "ticker", value: x.list, updated_at: new Date().toISOString()}]); return {ok: true};
       case "fetchJotun": return {ok: false, error: "الإضافة التلقائية من موقع جوتن مش متاحة مع Supabase – استخدم الإضافة السريعة بجانب"};
     }
@@ -959,7 +967,7 @@ function evCard(e) {
       <div class="who"><span class="pill ${t[2]}">${t[1]}</span><b>${esc(e.name || "زائر")}</b>${e.phone ? `<span dir="ltr" class="hint">${esc(e.phone)}</span>` : ""}<span class="hint">· ${ago(e.date)}</span>${e.total ? `<span class="pill grey">${money(e.total)}</span>` : ""}</div>
       ${e.area ? `<div class="hint">📍 ${esc(e.area)}</div>` : ""}
       ${e.details ? `<pre>${esc(e.details)}</pre>` : ""}
-      ${e.type === "order" && e.pay ? flowHTML(e) : payHTML(e)}
+      ${e.type === "order" && e.pay ? flowHTML(e) : e.type === "booking" ? bookHTML(e) : payHTML(e)}
     </div>
     <div class="acts">
       ${e.type === "order" && e.pay ? "" : `<select class="in" data-status="${esc(e.id)}">${STATUSES.map(s => `<option ${s === e.status ? "selected" : ""}>${s}</option>`).join("")}</select>`}
@@ -968,6 +976,19 @@ function evCard(e) {
     </div>
   </div>`;
 }
+/* الحجز: رقم الحجز + الفني المطلوب + صور المكان (مخزن خاص – بتتفتح بلينك مؤقت) */
+function bookHTML(e) {
+  const y = e.pay; if (!y || typeof y !== "object") return "";
+  const ph = Array.isArray(y.photos) ? y.photos.filter(p => /^b\/[0-9a-f-]{36}\/[1-4]\.(jpg|png|webp)$/.test(p)) : [];
+  if (!y.no && !ph.length && !y.pro_name) return "";
+  return `<div class="hd" style="gap:8px;flex-wrap:wrap;margin-top:6px">${y.no ? `<span class="pill blue" dir="ltr">${esc(y.no)}</span>` : ""}${y.pro_name ? `<span class="pill warn">👷 ${esc(y.pro_name)}</span>` : ""}${ph.map((p, i) => `<button class="btn light sm" type="button" data-visit="${esc(p)}">📷 صورة ${num(i + 1)}</button>`).join("")}</div>`;
+}
+document.addEventListener("click", async ev => {
+  const b = ev.target.closest && ev.target.closest("[data-visit]"); if (!b) return;
+  const w = window.open("", "_blank"); b.disabled = true;
+  const r = await api("visitUrl", {path: b.dataset.visit}); b.disabled = false;
+  if (r.ok && r.url) { if (w) w.location = r.url; else location.href = r.url } else { if (w) w.close(); toast("مش قادر أفتح الصورة – " + (r.error || "جرّب تاني")) }
+});
 /* صندوق الدفع في كارت الطلب: الحالة + السعر النهائي + طلب الدفع على واتساب */
 function flowHTML(e) {
   const y = e.pay, st = stageOf(e), si = SK.indexOf(st), fin = finalOf(e), paid = +y.paid || 0, rest = fin != null ? Math.max(0, fin - paid) : null, P = payList(e), cancel = st === "ملغي";
@@ -1442,7 +1463,7 @@ events() {
   if (!EVENTS) return `<div class="empty">جاري التحميل…</div>`;
   const cnt = t => EVS().filter(e => t === "all" || (t === "unpaid" ? unpaid(e) : e.type === t)).length;
   const ORD = EVS().filter(e => e.type === "order" && e.pay), sc = k => ORD.filter(e => stageOf(e) === k).length;
-  let list = EVS().filter(e => (eStage === "all" || (e.type === "order" && e.pay && stageOf(e) === eStage)) && (eType === "all" || (eType === "unpaid" ? unpaid(e) : e.type === eType)) && (eStatus === "all" || e.status === eStatus) && (!eQ || (e.name + e.phone + e.details + e.area).toLowerCase().includes(eQ)));
+  let list = EVS().filter(e => (eStage === "all" || (e.type === "order" && e.pay && stageOf(e) === eStage)) && (eType === "all" || (eType === "unpaid" ? unpaid(e) : e.type === eType)) && (eStatus === "all" || e.status === eStatus) && (!eQ || (e.name + e.phone + e.details + e.area + (e.pay && e.pay.no || "")).toLowerCase().includes(eQ)));
   return `<div class="stg-bar"><b>دورة الطلبات:</b>${[["all", "📋 الكل", ORD.length], ["جديد", "🆕 محتاج تأكيد", sc("جديد")], ["اتأكد", "✅ مستني فلوس", sc("اتأكد")], ["اتدفع", "💰 جاهز للتجهيز", sc("اتدفع")], ["بيتجهز", "📦 بيتجهز", sc("بيتجهز")], ["في الطريق", "🚚 في الطريق", sc("في الطريق")], ["اتسلّم", "🏁 خلصت", sc("اتسلّم")], ["ملغي", "❌ ملغي", sc("ملغي")]].map(([k, n, c]) => `<button class="stg ${eStage === k ? "on" : ""} ${c && ["جديد", "اتأكد", "اتدفع"].includes(k) ? "hot" : ""}" data-stg="${k}">${n}<span class="n">${num(c)}</span></button>`).join("")}</div>
   <div class="filters">${[["all", "الكل"], ["unpaid", "💳 مستني دفع"], ...Object.entries(TYPES).map(([k, v]) => [k, v[1]])].map(([k, n]) => `<button class="chip ${eType === k ? "on" : ""}" data-et="${k}">${n}<span class="n">${num(cnt(k))}</span></button>`).join("")}</div>
   <div class="toolbar">
@@ -1806,6 +1827,7 @@ photos() {
       <label class="f"><span>اسم الشغلانة</span><input class="in" id="phTitle" placeholder="مثال: شقة 150 متر – دهان كامل"></label>
       <label class="f"><span>المنطقة</span><input class="in" id="phArea" placeholder="مثال: المرج"></label>
       <label class="f"><span>النوع</span><input class="in" id="phKind" list="phKinds" placeholder="سكني / تجاري / واجهة…"></label>
+      <label class="f"><span>المكان (للفلتر في المتجر)</span><select class="in" id="phRoom">${PJ_ROOMS.map(([k, n]) => `<option value="${k}">${n}</option>`).join("")}</select></label>
     </div>
     <datalist id="phKinds">${["سكني", "تجاري", "واجهة", "فيلا", "مكتب", "قبل وبعد"].map(k => `<option value="${k}">`).join("")}</datalist>
     <div style="margin-top:12px"><button class="btn" id="phUp">رفع الصور</button> <span class="hint" id="phProg"></span></div>
@@ -1819,7 +1841,16 @@ photos() {
           <button class="btn light sm" data-phmove="${i}:-1" ${i === 0 ? "disabled" : ""}>↑</button><button class="btn light sm" data-phmove="${i}:1" ${i === L.length - 1 ? "disabled" : ""}>↓</button>
           <button class="btn red sm" data-phdel="${i}">حذف</button></div>
         <div class="grid g3">${fld(`settings.projects.${i}.title`, "اسم الشغلانة", x.title)}${fld(`settings.projects.${i}.area`, "المنطقة", x.area)}${fld(`settings.projects.${i}.kind`, "النوع", x.kind, "text", 'list="phKinds"')}</div>
-      </div></div>`).join("") : `<p class="hint">لسه مفيش صور.</p>`}</div>`;
+        <div class="grid g3" style="margin-top:8px">
+          <label class="f"><span>المكان</span><select class="in" data-p="settings.projects.${i}.room">${PJ_ROOMS.map(([k, n]) => `<option value="${k}" ${(x.room || "") === k ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+          ${fld(`settings.projects.${i}.colours`, "أكواد الألوان المستخدمة (مفصولة بفاصلة)", x.colours, "text", 'dir="ltr" placeholder="12077, 1024"')}
+          <label class="f"><span>المنتجات المستخدمة</span><input class="in" data-p="settings.projects.${i}.products" value="${esc(x.products || "")}" dir="ltr" list="phProds" placeholder="اكتب واختار – افصل بفاصلة"></label>
+        </div>
+        ${fld(`settings.projects.${i}.desc`, "وصف قصير (اختياري)", x.desc, "text", 'maxlength="300" placeholder="مثال: صالة 40 متر – فينوماستيك مطفي مع حائط مميز"')}
+        <div class="hd" style="margin-top:8px;gap:8px;align-items:center">${x.before ? `<img src="${esc(x.before)}" alt="" style="width:72px;aspect-ratio:4/3;object-fit:cover;background:#eee"><span class="hint">صورة «قبل» ✓</span><button class="btn red sm" data-phbefdel="${i}">شيل صورة قبل</button>` : `<span class="hint">مفيش صورة «قبل»</span>`}
+          <label class="btn light sm" style="cursor:pointer">📷 ${x.before ? "غيّر" : "ضيف"} صورة «قبل»<input type="file" accept="image/*" data-phbef="${i}" hidden></label></div>
+      </div></div>`).join("") : `<p class="hint">لسه مفيش صور.</p>`}</div>
+  <datalist id="phProds">${(D.products || []).filter(p => p.active !== false).map(p => `<option value="${esc(p.id)}">${esc(p.ar)}</option>`).join("")}</datalist>`;
 },
 videos() {
   const V = D.videos || [];
@@ -1999,6 +2030,9 @@ settings() {
         ${fld("settings.delivery.free", "توصيل مجاني للطلبات من (ج.م) – فاضي = مفيش", DL.free, "number", 'data-null="1" min="0"')}
         <label class="switch" style="align-self:end"><input type="checkbox" data-p="settings.delivery.pickup" ${DL.pickup ? "checked" : ""}><i></i>اختيار «استلام من المحل» (مجاناً)</label>
       </div><p class="hint" style="margin-top:8px">بيشتغل بعد «حفظ على الموقع». السيرفر بيحسب التوصيل بنفس الأسعار، فمحدش يقدر يغيّره من عنده.</p></div>` })()}
+    <div class="card" style="margin-bottom:16px"><h3>🤖 مساعد إفرست الذكي</h3>
+      <label class="switch"><input type="checkbox" data-p="settings.aiChat" ${s.aiChat === true ? "checked" : ""}><i></i>إظهار زرار «اسأل المساعد» في المتجر</label>
+      <p class="hint" style="margin-top:8px">بيرد على أسئلة الزباين عن الدهانات والألوان والكميات. شغّله بس لما يكون حساب Anthropic فيه رصيد – كل رسالة بتتخصم من الرصيد. بيشتغل بعد «حفظ على الموقع».</p></div>
     <div class="card" style="margin-bottom:16px"><h3>صفحات التواصل الاجتماعي</h3>
       <p class="hint" style="margin-bottom:12px">كل المنصات ظاهرة في الشريط الأزرق في المتجر. المنصة اللي مالهاش رابط بتظهر باهتة ومش بتفتح، وأول ما تحط رابطها وتحفظ بتشتغل. الرابط لازم يبدأ بـ https://</p>
       <div class="grid g3">${[["facebook", "فيسبوك", "https://facebook.com/…"], ["instagram", "إنستجرام", "https://instagram.com/…"], ["tiktok", "تيك توك", "https://tiktok.com/@…"], ["youtube", "يوتيوب", "https://youtube.com/@…"], ["whatsapp", "واتساب (اختياري – بيستخدم رقم الطلبات لو فاضي)", "https://wa.me/…"], ["x", "إكس (تويتر)", "https://x.com/…"], ["snapchat", "سناب شات", "https://snapchat.com/add/…"], ["threads", "ثريدز", "https://threads.net/@…"], ["telegram", "تيليجرام", "https://t.me/…"], ["linkedin", "لينكد إن", "https://linkedin.com/company/…"], ["pinterest", "بنترست", "https://pinterest.com/…"]]
@@ -2411,7 +2445,7 @@ photos() {
     const F = [...$("#phFiles").files]; if (!F.length) return toast("اختار صورة الأول");
     if (!SBC) return toast("رفع الصور محتاج اللوحة تكون متصلة بـ Supabase");
     up.disabled = true; let ok = 0; const bad = [];
-    const meta = {title: $("#phTitle").value.trim().slice(0, 80), area: $("#phArea").value.trim().slice(0, 60), kind: $("#phKind").value.trim().slice(0, 30)};
+    const meta = {title: $("#phTitle").value.trim().slice(0, 80), area: $("#phArea").value.trim().slice(0, 60), kind: $("#phKind").value.trim().slice(0, 30), room: $("#phRoom").value};
     D.settings.projects = D.settings.projects || [];
     for (const [i, f] of F.entries()) {
       prog.textContent = `جاري رفع ${num(i + 1)} من ${num(F.length)}… سيب الصفحة مفتوحة`;
@@ -2427,10 +2461,30 @@ photos() {
     go("photos");
   };
   $$("[data-phmove]").forEach(b => b.onclick = () => { const [i, d] = b.dataset.phmove.split(":").map(Number), A = D.settings.projects; [A[i], A[i + d]] = [A[i + d], A[i]]; changed(); go("photos") });
+  /* صورة «قبل» للمشروع (بتظهر في المتجر كسلايدر قبل/بعد) */
+  $$("[data-phbef]").forEach(inp => inp.onchange = async () => {
+    const f = inp.files[0], i = +inp.dataset.phbef, x = D.settings.projects[i]; if (!f || !x) return;
+    if (!SBC) return toast("رفع الصور محتاج اللوحة تكون متصلة بـ Supabase");
+    toast("جاري رفع صورة «قبل»…");
+    try {
+      const b = await shrinkPhoto(f), path = "projects/before-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7) + ".jpg";
+      await SBC.ensureFresh(); await SBC.upload("photos", path, b);
+      const old = x.beforePath; x.before = SBC.publicUrl("photos", path); x.beforePath = path; changed(); await publish();
+      if (old) { try { await SBC.removeFile("photos", old) } catch (e) {} }
+      toast("اترفعت صورة «قبل» ✓"); go("photos");
+    } catch (e) { toast("ما اترفعتش: " + (e.message || "خطأ")) }
+  });
+  $$("[data-phbefdel]").forEach(b => b.onclick = async () => {
+    const x = D.settings.projects[+b.dataset.phbefdel]; if (!x || !confirm("تشيل صورة «قبل» من المشروع ده؟")) return;
+    const old = x.beforePath; delete x.before; delete x.beforePath; changed(); go("photos");
+    if (SBC && old) { try { await SBC.removeFile("photos", old) } catch (e) {} }
+    try { await publish(); toast("اتشالت ✓") } catch (e) {}
+  });
   $$("[data-phdel]").forEach(b => b.onclick = async () => {
     const i = +b.dataset.phdel, x = D.settings.projects[i]; if (!confirm(`حذف صورة "${x.title || "الشغلانة"}" من المتجر نهائياً؟`)) return;
     D.settings.projects.splice(i, 1); changed(); go("photos");
     if (SBC && x.path) { try { await SBC.removeFile("photos", x.path) } catch (e) {} }
+    if (SBC && x.beforePath) { try { await SBC.removeFile("photos", x.beforePath) } catch (e) {} }
     try { await publish(); toast("اتمسحت ✓") } catch (e) {}
   });
 },
