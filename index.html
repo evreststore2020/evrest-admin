@@ -1072,7 +1072,7 @@ const canTint = p => Array.isArray(D.settings.noTint) ? !D.settings.noTint.inclu
 function pCard(p, i) {
   const miss = p.active !== false && !priced(p), src = imgOf(p);
   return `<div class="pc ${miss ? "missing" : ""} ${p.active === false ? "hidden-p" : ""}" data-i="${i}">
-    <div class="im">${src ? `<img loading="lazy" src="${esc(src)}" alt="">` : `<i class="sw" style="background:${esc(p.col || "#999")}"></i>`}${miss ? `<span class="pill warn">ناقص سعر</span>` : p.active === false ? `<span class="pill grey">مخفي</span>` : ""}</div>
+    <div class="im">${src ? `<img loading="lazy" src="${esc(src)}" alt="">` : `<i class="sw" style="background:${esc(p.col || "#999")}"></i>`}${miss ? `<span class="pill warn">ناقص سعر</span>` : p.active === false ? `<span class="pill grey">مخفي</span>` : (D.settings.oos || []).includes(p.id) ? `<span class="pill grey">⛔ خلصان</span>` : ""}</div>
     <div class="bd">
       <div class="nm"><b>${esc(p.ar)}</b><small>${esc(p.en || "")} · ${esc(catName(p.cat))}${isJA(p) ? "" : ` · <b>${esc(p.brand)}</b>`}</small></div>
       ${priceInputs(p, i)}
@@ -1080,6 +1080,7 @@ function pCard(p, i) {
       <div class="row">
         <label class="switch"><input type="checkbox" data-tog="active" data-i="${i}" ${p.active !== false ? "checked" : ""}><i></i>ظاهر</label>
         <label class="switch"><input type="checkbox" data-tog="best" data-i="${i}" ${p.best ? "checked" : ""}><i></i>الأكثر طلباً</label>
+        <label class="switch" title="المنتج بيفضل ظاهر، بس بدل «أضف للسلة» بيظهر «🔔 نبّهني لما يتوفر» – والطلبات بتوصلك في «الطلبات» كـ«تواصل»"><input type="checkbox" data-oos="${i}" ${(D.settings.oos || []).includes(p.id) ? "checked" : ""}><i></i>⛔ خلصان حالياً</label>
         <label class="switch" title="بيظهر للعميل في السلة «ما تنساش» لما يكون شاري دهان"><input type="checkbox" data-psug="${i}" ${(D.settings.suggest || []).includes(p.id) ? "checked" : ""}><i></i>🛒 يتقترح في السلة</label>
         <label class="switch" title="لو هامش المنتج قليل اقفله: طلباته مش بتدّي نقط للداعم"><input type="checkbox" data-pts="${i}" ${!(D.settings.noPoints || []).includes(p.id) ? "checked" : ""}><i></i>🎁 بيكسب نقط</label>
         ${tintable(p) ? `<label class="switch" title="العميل يقدر يختار «لون» بدل «أبيض» والسعر يتأكد معاه"><input type="checkbox" data-tint="${i}" ${canTint(p) ? "checked" : ""}><i></i>🎨 يتلوّن</label>` : ""}
@@ -1561,12 +1562,12 @@ customers() {
   </div>`).join("") : `<div class="empty">${all.length ? "مفيش نتائج" : "لسه مفيش عملاء اتسجلوا. أول ما حد يسجّل دخول من زرار \"تسجيل الدخول\" في المتجر هيظهر هنا باسمه وإيميله وبياناته."}</div>`}`;
 },
 products() {
-  const counts = {all: D.products.length, missing: missing().length, hidden: D.products.filter(p => p.active === false).length};
+  const counts = {all: D.products.length, missing: missing().length, hidden: D.products.filter(p => p.active === false).length, oos: (D.settings.oos || []).filter(id => D.products.some(p => p.id === id)).length};
   const list = D.products.map((p, i) => [p, i]).filter(([p]) =>
-    (pFilter === "all" || (pFilter === "missing" && p.active !== false && !priced(p)) || (pFilter === "hidden" && p.active === false) || p.cat === pFilter) &&
+    (pFilter === "all" || (pFilter === "missing" && p.active !== false && !priced(p)) || (pFilter === "hidden" && p.active === false) || (pFilter === "oos" && (D.settings.oos || []).includes(p.id)) || p.cat === pFilter) &&
     (!pQ || (p.ar + p.en + p.line).toLowerCase().includes(pQ)));
   return `<div class="filters">
-    ${[["all", "الكل", counts.all], ["missing", "ناقص سعر", counts.missing], ["hidden", "مخفي", counts.hidden]].map(([k, n, c]) => `<button class="chip ${pFilter === k ? "on" : ""}" data-pf="${k}">${n}<span class="n">${num(c)}</span></button>`).join("")}
+    ${[["all", "الكل", counts.all], ["missing", "ناقص سعر", counts.missing], ["hidden", "مخفي", counts.hidden], ["oos", "⛔ خلصان", counts.oos]].map(([k, n, c]) => `<button class="chip ${pFilter === k ? "on" : ""}" data-pf="${k}">${n}<span class="n">${num(c)}</span></button>`).join("")}
     <span style="width:10px"></span>${optList("cats").filter(k => D.products.some(p => p.cat === k)).map(k => `<button class="chip ${pFilter === k ? "on" : ""}" data-pf="${esc(k)}">${esc(catName(k))}</button>`).join("")}
   </div>
   <div class="toolbar"><input class="in" id="pQ" placeholder="ابحث عن منتج…" value="${esc(pQ)}"><button class="btn" data-go="add">＋ إضافة منتج</button><span class="hint">اكتب السعر في الخانة مباشرة – بيتحفظ تلقائي. سعر العبوة = السعر × حجمها.</span></div>
@@ -2562,6 +2563,11 @@ function bindProducts() {
     el.closest(".price-in").style.cssText = p.packs[j].p == null ? "border-color:#e9b949;background:#fffbf0" : "";
     el.closest(".pc").classList.toggle("missing", p.active !== false && !priced(p));
     changed();
+  });
+  $$("[data-oos]").forEach(el => el.onchange = () => {
+    const s = D.settings, p = D.products[+el.dataset.oos], id = p.id;
+    s.oos = (Array.isArray(s.oos) ? s.oos : []).filter(x => x !== id); if (el.checked) s.oos.push(id); changed();
+    toast(el.checked ? "اتعلّم «خلصان» – العملاء هيقدروا يسيبوا أرقامهم. دوس «حفظ على الموقع»" : `رجع متوفر ✓ – بلّغ اللي مستنيين: افتح «الطلبات» وابحث عن «${p.ar}»`);
   });
   $$("[data-psug]").forEach(el => el.onchange = () => {
     const s = D.settings, id = D.products[+el.dataset.psug].id;
