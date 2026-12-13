@@ -489,7 +489,7 @@ async function loadCarts() { if (!SBC) return; try { const r = await api("carts"
 const fillT = (t, v) => String(t).replace(/\{(\w+)\}/g, (m, k) => v[k] ?? "");
 const MSG_CART = "أهلاً {name}\nلاحظنا إن فيه منتجات مستنياك في سلتك على متجر إفرست:\n{items}\nلو محتاج مساعدة في اختيار اللون أو عندك سؤال عن التوصيل إحنا معاك. تقدر تكمّل طلبك من هنا: {link}";
 const MSG_REV = "أهلاً {name}\nشكراً إنك اخترت إفرست للدهانات. لو عجبتك الخدمة، تقييمك على جوجل بيفرق معانا جداً (دقيقة واحدة):\n{google}\nوتقدر كمان تقيّمنا على الموقع: {site}";
-const googleLink = () => D.settings.googleReviewUrl || "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("إفرست للدهانات المرج");
+const googleLink = () => (String(D.settings.googleReviewUrl || "").match(/https:\/\/[^\s"<>]+/) || [])[0] || "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("إفرست للدهانات المرج");
 const reviewAsk = e => waLink(e.phone, fillT(D.settings.reviewMsg || MSG_REV, {name: String(e.name || "").split(" ")[0], google: googleLink(), site: STORE_BASE + "#reviews"}));
 const ASKED = "everest-asked-reviews";
 /* سلة متروكة = عدّى عليها ساعة ومفيش طلب من نفس الرقم بعدها */
@@ -885,14 +885,14 @@ function validate() {
 const FEED_IMG = id => `https://cdn-pim.jotun.com/images/ProductImages/${id}/1300x1334/${id}.png?width=800`;
 function feedItems() {
   const S = D.settings || {}, base = (/^https:\/\//.test(S.siteUrl || "") ? S.siteUrl : "https://everest-paints.com/everest-store/").replace(/\/?$/, "/");
-  const J = p => !p.brand || /^(jotun|جوتن)$/i.test(String(p.brand).trim()), out = [];
+  const J = p => !p.brand || /^(jotun|جوتن)$/i.test(String(p.brand).trim()), out = [], OOS = new Set(Array.isArray(S.oos) ? S.oos : []);
   for (const p of D.products || []) {
     if (p.active === false || !p.id) continue;
     const img = p.img ? FEED_IMG(p.img) : /^https:\/\//.test(p.image || "") ? p.image : p.image ? base + p.image : ""; if (!img) continue;
     const L = p.packs && p.packs.length ? p.packs : (p.sizes || []).map(s => ({s, u: p.u, p: p.price != null ? +(p.price * s).toFixed(2) : null}));
     const P = L.filter(k => +k.p > 0 && k.v !== "ألوان خاصة"), brand = J(p) ? "Jotun" : String(p.brand).trim(), u0 = String(p.u || "لتر").trim() || "لتر";
     const name = `${J(p) ? "جوتن " : brand + " "}${p.ar}${p.en ? " " + p.en : ""}`, desc = [p.d || p.ar, ...(p.f || [])].filter(Boolean).join(" – ");
-    const ids = new Set(), one = (id, title, price, link, size) => { while (ids.has(id)) id += "x"; ids.add(id); out.push({id: id.slice(0, 50), title: title.slice(0, 150), desc: desc.slice(0, 4900), link, img, price: Math.round(+price * 100) / 100, brand, group: P.length > 1 ? p.id : "", size, type: p.cat || ""}) };
+    const ids = new Set(), one = (id, title, price, link, size) => { while (ids.has(id)) id += "x"; ids.add(id); out.push({id: id.slice(0, 50), title: title.slice(0, 150), desc: desc.slice(0, 4900), link, img, price: Math.round(+price * 100) / 100, brand, oos: OOS.has(p.id), group: P.length > 1 ? p.id : "", size, type: p.cat || ""}) };
     if (P.length) for (const k of P) { const key = `${k.s}${k.u}${k.v ? "~" + k.v : ""}`, lbl = `${k.s} ${String(k.u || u0)}${k.v && k.v !== "أبيض" ? " " + k.v : ""}`;
       one(`${p.id}-${String(k.s).replace(/\./g, "_")}`, `${name} – ${lbl}`, k.p, `${base}product.html?id=${encodeURIComponent(p.id)}&pack=${encodeURIComponent(key)}`, lbl) }
     else if (!L.length && +p.price > 0) one(p.id, `${name} – لكل ${u0}`, p.price, `${base}product.html?id=${encodeURIComponent(p.id)}`, u0);
@@ -903,7 +903,7 @@ function feedXML() {
   const x = s => String(s ?? "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const S = D.settings || {}, I = feedItems();
   return `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel><title>${x(S.storeName || "إفرست للدهانات")}</title><link>${x(S.siteUrl || "https://everest-paints.com/everest-store/")}</link><description>منتجات جوتن – إفرست للدهانات</description>\n` +
-    I.map(i => `<item><g:id>${x(i.id)}</g:id><g:title>${x(i.title)}</g:title><g:description>${x(i.desc)}</g:description><g:link>${x(i.link)}</g:link><g:image_link>${x(i.img)}</g:image_link><g:availability>in_stock</g:availability><g:price>${i.price.toFixed(2)} EGP</g:price><g:condition>new</g:condition><g:brand>${x(i.brand)}</g:brand><g:identifier_exists>no</g:identifier_exists>${i.group ? `<g:item_group_id>${x(i.group)}</g:item_group_id>` : ""}<g:size>${x(i.size)}</g:size>${i.type ? `<g:product_type>${x(i.type)}</g:product_type>` : ""}</item>`).join("\n") + `\n</channel></rss>\n`;
+    I.map(i => `<item><g:id>${x(i.id)}</g:id><g:title>${x(i.title)}</g:title><g:description>${x(i.desc)}</g:description><g:link>${x(i.link)}</g:link><g:image_link>${x(i.img)}</g:image_link><g:availability>${i.oos ? "out_of_stock" : "in_stock"}</g:availability><g:price>${i.price.toFixed(2)} EGP</g:price><g:condition>new</g:condition><g:brand>${x(i.brand)}</g:brand><g:identifier_exists>no</g:identifier_exists>${i.group ? `<g:item_group_id>${x(i.group)}</g:item_group_id>` : ""}<g:size>${x(i.size)}</g:size>${i.type ? `<g:product_type>${x(i.type)}</g:product_type>` : ""}</item>`).join("\n") + `\n</channel></rss>\n`;
 }
 const FEED_URL = () => SBC ? SBC.publicUrl("feeds", "google.xml") : "";
 async function pushFeed() {
