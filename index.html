@@ -364,7 +364,8 @@ const packLbl = k => `${num(k.s)} ${k.u || "لتر"}${k.v ? " – " + k.v : ""}`
 const TYPES = {order: ["🛒", "طلب شراء", "blue"], booking: ["📅", "حجز معاينة", "ok"], package: ["🏠", "طلب باقة", "warn"], wholesale: ["🏗️", "تسجيل مقاول", "grey"], colour_combo: ["🎨", "تنسيق ألوان", "grey"], contact: ["✉️", "تواصل", "grey"]};
 const STATUSES = ["جديد", "تم التواصل", "جاري التنفيذ", "مكتمل", "ملغي"];
 /* أماكن المشاريع في «أعمالنا» (لازم تطابق ROOMS في assets/app.js) */
-const PJ_ROOMS = [["", "— مش محدد —"], ["living", "صالة وريسبشن"], ["bedroom", "أوض نوم"], ["kids", "أوض أطفال"], ["kitchen", "مطابخ وحمامات"], ["office", "مكاتب"], ["exterior", "واجهات"], ["commercial", "محلات وتجاري"]];
+const PJ_ROOMS = [["", "— مش محدد —"], ["living", "صالة وريسبشن"], ["bedroom", "أوض نوم"], ["kids", "أوض أطفال"], ["kitchen", "مطابخ وحمامات"], ["office", "مكاتب"], ["exterior", "واجهات"], ["apartment", "شقة كاملة"], ["deco", "تأثيرات ديكورية"], ["commercial", "محلات وتجاري"]];
+const IDEA_ROOMS = [["bedroom", "غرفة نوم"], ["living", "غرفة المعيشة"], ["apartment", "شقة كاملة"], ["exterior", "الواجهات"], ["deco", "تأثيرات ديكورية"]];
 /* الدفع (لازم يطابق الافتراضي في assets/app.js) */
 const PAY_DEF = {instant: true, instapay: true, vf: true, cod: false, instapayUrl: "https://ipn.eg/S/hanynagehgreece/instapay/9oN3kI", instapayId: "", vfUrl: "http://vf.eg/vfcash?id=mt&qrId=cKYVtm", vfNumber: "", staleDays: 30};
 const payCfg = () => { const p = Object.assign({}, PAY_DEF, (D && D.settings && D.settings.pay) || {}); if (!p.instapayId) { const m = String(p.instapayUrl || "").match(/\/S\/([^/]+)\/instapay/i); if (m) p.instapayId = m[1] + "@instapay" } return p };
@@ -1698,7 +1699,8 @@ partners() {
         <div style="margin:8px 0 4px"><b>${esc(w.name || "")}</b> <span class="hint" dir="ltr">${esc(w.phone)}</span> <span class="pill ${w.status === "منشور" ? "ok" : w.status === "جديد" ? "warn" : "grey"}">${esc(w.status)}</span></div>
         <div class="hint">${esc([w.title, w.area].filter(Boolean).join(" – ") || "من غير عنوان")} · ${esc(rDate(w.created_at))}</div>
         ${pr ? `<div class="hint">صفحته: ${esc(pr.name)}${pr.active ? "" : " (مقفولة)"}</div>` : `<div class="notice warn" style="margin:6px 0;padding:6px 8px;font-size:12px">العضو ده لسه ملوش صفحة – الصورة مش هتظهر غير لما تعمله صفحة. <button class="btn sm" data-mkpro="${esc(w.phone)}">اعمل صفحته</button></div>`}
-        <label class="switch" style="margin:6px 0"><input type="checkbox" data-wgal="${esc(w.id)}" ${w.in_gallery ? "checked" : ""}><i></i>تظهر كمان في «أعمالنا»</label>
+        <label class="switch" style="margin:6px 0"><input type="checkbox" data-wgal="${esc(w.id)}" ${w.in_gallery ? "checked" : ""}><i></i>تظهر كمان في «أعمالنا» و«أفكار وإلهام»</label>
+        ${ADM() ? `<label class="f" style="margin:6px 0"><span>القسم في «أفكار وإلهام»</span><select class="in" data-p="settings.workRooms.${esc(w.id)}">${PJ_ROOMS.map(([k, n]) => `<option value="${k}" ${((D.settings.workRooms || {})[w.id] || "") === k ? "selected" : ""}>${n}</option>`).join("")}</select></label>` : ""}
         <div style="display:flex;gap:6px;flex-wrap:wrap">${w.status !== "منشور" ? `<button class="btn sm" data-wpub="${esc(w.id)}">✅ انشر</button>` : `<button class="btn light sm" data-whide="${esc(w.id)}">🙈 اخفي</button>`}<button class="btn red sm" data-wdel="${esc(w.id)}">🗑 حذف</button></div>
       </div>` }).join("")}</div>` : `<p class="hint">مفيش صور هنا. الأعضاء بيرفعوا صور شغلهم من «حسابي» في المتجر.</p>`}`;
   } else if (ptab === "pros") {
@@ -1828,11 +1830,16 @@ photos() {
       <label class="f"><span>اسم الشغلانة</span><input class="in" id="phTitle" placeholder="مثال: شقة 150 متر – دهان كامل"></label>
       <label class="f"><span>المنطقة</span><input class="in" id="phArea" placeholder="مثال: المرج"></label>
       <label class="f"><span>النوع</span><input class="in" id="phKind" list="phKinds" placeholder="سكني / تجاري / واجهة…"></label>
-      <label class="f"><span>المكان (للفلتر في المتجر)</span><select class="in" id="phRoom">${PJ_ROOMS.map(([k, n]) => `<option value="${k}">${n}</option>`).join("")}</select></label>
+      <label class="f"><span><b>المكان</b> (بيحدد القسم اللي الصورة هتظهر فيه)</span><select class="in" id="phRoom">${PJ_ROOMS.map(([k, n]) => `<option value="${k}">${n}</option>`).join("")}</select></label>
     </div>
     <datalist id="phKinds">${["سكني", "تجاري", "واجهة", "فيلا", "مكتب", "قبل وبعد"].map(k => `<option value="${k}">`).join("")}</datalist>
     <div style="margin-top:12px"><button class="btn" id="phUp">رفع الصور</button> <span class="hint" id="phProg"></span></div>
     <p class="hint">الصور بتتصغّر لوحدها قبل الرفع عشان الموقع يفضل سريع، وبيتشال منها مكان التصوير (GPS). خد موافقة صاحب المكان قبل ما تنشر صور بيته.</p></div>
+  <div class="card" style="margin-bottom:20px"><h3>💡 صفحة «أفكار وإلهام»</h3>
+    <p class="hint">أي صورة ترفعها هنا وتحدد لها «المكان» بتظهر لوحدها في أول القسم بتاعها وعليها علامة «من شغلنا». لو كتبت أكواد الألوان، العميل يقدر يجرّبها على صورة بيته. صور النقاشين بتتحدد من «الشركاء والتقييمات».</p>
+    <p style="margin:12px 0 6px"><b>صور الإلهام الجاهزة</b></p>
+    <div style="display:flex;gap:8px 20px;flex-wrap:wrap">${IDEA_ROOMS.map(([k, n]) => `<label class="switch"><input type="checkbox" data-p="settings.ideasOff.${k}" ${(D.settings.ideasOff || {})[k] ? "checked" : ""}><i></i>اخفيها من «${n}»</label>`).join("")}</div>
+    <p class="hint">لما يبقى عندك صور كفاية في قسم، اخفي الصور الجاهزة منه، وبعدها دوس «حفظ على الموقع».</p></div>
   <div class="card"><h3>الصور على المتجر (${num(L.length)}) <span class="hint" style="margin-inline-start:auto;font-weight:400">الترتيب هنا هو ترتيب العرض</span></h3>
   ${L.length ? L.map((x, i) => `<div class="ed-item" style="display:grid;grid-template-columns:160px 1fr;gap:14px;align-items:start">
       <img src="${esc(x.src)}" alt="" loading="lazy" style="width:100%;aspect-ratio:4/3;object-fit:cover;background:#eee">
