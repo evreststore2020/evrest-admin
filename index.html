@@ -491,7 +491,7 @@ async function loadCarts() { if (!SBC) return; try { const r = await api("carts"
 const fillT = (t, v) => String(t).replace(/\{(\w+)\}/g, (m, k) => v[k] ?? "");
 const MSG_CART = "أهلاً {name}\nلاحظنا إن فيه منتجات مستنياك في سلتك على متجر إفرست:\n{items}\nلو محتاج مساعدة في اختيار اللون أو عندك سؤال عن التوصيل إحنا معاك. تقدر تكمّل طلبك من هنا: {link}";
 const MSG_REV = "أهلاً {name}\nشكراً إنك اخترت إفرست للدهانات. لو عجبتك الخدمة، تقييمك على جوجل بيفرق معانا جداً (دقيقة واحدة):\n{google}\nوتقدر كمان تقيّمنا على الموقع: {site}";
-const googleLink = () => (String(D.settings.googleReviewUrl || "").match(/https:\/\/[^\s"<>]+/) || [])[0] || "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("إفرست للدهانات المرج");
+const googleLink = () => (String(D.settings.googleReviewUrl || "").match(/https:\/\/[^\s"<>]+/) || [])[0] || "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("592C+QQ El Marg, Cairo");
 const reviewAsk = e => waLink(e.phone, fillT(D.settings.reviewMsg || MSG_REV, {name: String(e.name || "").split(" ")[0], google: googleLink(), site: STORE_BASE + "#reviews"}));
 const ASKED = "everest-asked-reviews";
 /* سلة متروكة = عدّى عليها ساعة ومفيش طلب من نفس الرقم بعدها */
@@ -1859,7 +1859,7 @@ photos() {
     <div class="grid g2">
       <label class="f"><span><b>الصور</b> (تقدر تختار كذا صورة مرة واحدة)</span><input class="in" type="file" id="phFiles" accept="image/*" multiple></label>
       <label class="f"><span>اسم الشغلانة</span><input class="in" id="phTitle" placeholder="مثال: شقة 150 متر – دهان كامل"></label>
-      <label class="f"><span>المنطقة</span><input class="in" id="phArea" placeholder="مثال: المرج"></label>
+      <label class="f"><span>المنطقة</span><input class="in" id="phArea" placeholder="مثال: عين شمس"></label>
       <label class="f"><span>النوع</span><input class="in" id="phKind" list="phKinds" placeholder="سكني / تجاري / واجهة…"></label>
       <label class="f"><span><b>المكان</b> (بيحدد القسم اللي الصورة هتظهر فيه)</span><select class="in" id="phRoom">${PJ_ROOMS.map(([k, n]) => `<option value="${k}">${n}</option>`).join("")}</select></label>
     </div>
@@ -2060,7 +2060,7 @@ settings() {
       <div style="margin-bottom:10px">
         ${Z.length ? `<div style="font-size:13px;font-weight:700;padding:0 2px 4px">المنطقة – سعر التوصيل (ج.م)</div>` : ""}
         ${Z.map((z, i) => `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)">
-          <input class="in" style="flex:1 1 170px;min-width:0" data-p="settings.delivery.zones.${i}.n" maxlength="60" value="${esc(z.n || "")}" placeholder="مثلاً: المرج" aria-label="اسم المنطقة">
+          <input class="in" style="flex:1 1 170px;min-width:0" data-p="settings.delivery.zones.${i}.n" maxlength="60" value="${esc(z.n || "")}" placeholder="مثلاً: عين شمس" aria-label="اسم المنطقة">
           <input class="in" style="width:110px;flex:none" type="number" min="0" step="1" inputmode="numeric" data-t="num" data-null="1" data-p="settings.delivery.zones.${i}.p" value="${esc(z.p ?? "")}" placeholder="30" aria-label="سعر التوصيل">
           <button class="btn red sm" style="width:64px;flex:none" type="button" data-zdel="${i}">حذف</button></div>`).join("")}
         ${Z.length ? "" : `<p class="hint" style="padding:8px 2px">لسه مفيش مناطق – التوصيل بيتأكد مع كل عميل على واتساب.</p>`}</div>
@@ -2639,7 +2639,7 @@ function receiptText(e, pay, rest) {
   const S = D.settings || {}, P = payCfg(), L = "——————————————";
   const lines = (pay.lines || []).map(l => `- ${l.name}${l.pack ? " (" + l.pack.replace("~", " - ") + ")" : ""} × ${l.n} = ${l.sum == null ? "بعد التأكيد" : money(l.sum)}`);
   return [
-    `*${S.storeName || "إفرست للدهانات والديكور"}*`, "وكيل جوتن المعتمد - المرج", L,
+    `*${S.storeName || "إفرست للدهانات والديكور"}*`, "وكيل جوتن المعتمد - القاهرة", L,
     `*إيصال طلب${pay.no ? " رقم " + pay.no : ""}*`, `التاريخ: ${rDate(e.date)}`, `العميل: ${e.name || "-"}`, L,
     ...(lines.length ? [...lines, L] : []),
     `الإجمالي: ${money(pay.final)}`, ...(pay.paid ? [`المدفوع: ${money(pay.paid)}`] : []), `*المطلوب دفعه: ${money(rest)}*`, L,
