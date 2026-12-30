@@ -995,6 +995,8 @@ function flowHTML(e) {
   const y = e.pay, st = stageOf(e), si = SK.indexOf(st), fin = finalOf(e), paid = +y.paid || 0, rest = fin != null ? Math.max(0, fin - paid) : null, P = payList(e), cancel = st === "ملغي";
   const MO = Object.entries({instapay: "إنستاباي", vf: "محفظة", cash: "كاش", bank: "تحويل بنكي"}).map(([k, n]) => `<option value="${k}" ${(y.method === k ? "selected" : "")}>${n}</option>`).join("");
   const nextBtn = {"اتدفع": "📦 ابدأ التجهيز", "بيتجهز": "🚚 خرج للتوصيل", "في الطريق": "🏁 اتسلّم"}[st];
+  /* عيّنة أو عبوة بلون من غير سعر: لازم سعرها يتأكد الأول، وقبلها مفيش تأكيد ولا فاتورة */
+  const pend = y.lines.some(l => l.sum == null && l.id !== "delivery");
   return `<div class="flow ${cancel ? "cancel" : ""}" data-flow="${esc(e.id)}">
     ${cancel ? `<div class="fl-x">❌ الطلب ده اتلغى</div>` : `<ol class="fl-steps">${STAGES.map(([k, ic, t], i) => `<li class="${i < si ? "done" : i === si ? "now" : ""}"><i>${i < si ? "✓" : ic}</i><span>${t}</span></li>`).join("")}</ol>`}
     <div class="pc-top"><span class="pill ${PAY_MODE[y.mode][2]}">${PAY_MODE[y.mode][0]} ${PAY_MODE[y.mode][1]}</span><span class="pill grey">العميل اختار: ${esc(PAY_METHOD[y.method] || y.method || "-")}</span>${y.no ? `<span class="pill grey" dir="ltr">${esc(y.no)}</span>` : ""}${y.discount ? `<span class="pill blue">خصم ${num(y.discount)}٪${y.ref_disc ? " (أول طلب – داعم)" : ""}</span>` : ""}${y.ref ? `<span class="hint">داعم: ${esc(y.ref)}</span>` : ""}</div>
@@ -1002,7 +1004,12 @@ function flowHTML(e) {
     ${y.lines.length ? `<pre>${y.lines.map(l => esc(`• ${l.name}${l.pack ? " — " + l.pack.replace(/~/g, " – ") : ""} × ${l.n} = ${l.sum == null ? "السعر بعد التأكيد" : money(l.sum)}${l.tint ? " (يتلوّن)" : ""}`)).join("\n")}</pre>` : ""}
     <div class="fl-money"><span>الإجمالي<b>${fin != null ? money(fin) : "لسه ما اتحددش"}</b></span><span>وصل<b>${money(paid)}</b></span><span class="${rest > 0 ? "due" : ""}">المتبقي<b>${rest == null ? "—" : rest > 0 ? money(rest) : "✓ مفيش"}</b></span></div>
     ${P.length ? `<div class="fl-pays">${P.map(p => `<span>💰 ${money(p.a)} · ${esc(PAY_METHOD[p.m] || p.m)}${p.at ? " · " + esc(rDate(p.at)) : ""}${p.r ? " · " + esc(p.r) : ""}${p.by ? " · سجّلها: " + esc(p.by) : ""}${p.legacy ? " (قديم)" : ""}</span>`).join("")}</div>` : ""}
-    ${cancel ? `<div class="fl-act"><button class="btn light sm" data-fx="uncancel">↩ رجّع الطلب</button></div>` : `
+    ${cancel ? `<div class="fl-act"><button class="btn light sm" data-fx="uncancel">↩ رجّع الطلب</button></div>` : pend ? `
+    <div class="notice warn">💰 أكّد السعر الأول: مفيش تأكيد للطلب ولا فاتورة قبل ما تكتب سعر العيّنة أو العبوة.</div>
+    <div class="fl-act">
+      ${y.lines.map((l, i) => l.sum != null ? "" : `<label class="fl-in">سعر الواحدة: ${esc(l.name)}${l.pack ? " — " + esc(l.pack.replace(/~/g, " – ")) : ""} × ${l.n}<input class="in" type="number" min="0" step="0.01" data-lp="${i}" placeholder="${l.id === "delivery" ? "اختياري" : "السعر"}"></label>`).join("")}
+      <button class="btn" data-fx="prices">✅ أكّد الأسعار</button>
+    </div>` : `
     <div class="fl-act">
       ${st === "جديد" ? `${fin == null || y.mode !== "instant" ? `<label class="fl-in">السعر النهائي<input class="in" type="number" min="0" step="1" data-fx-final value="${fin ?? ""}" placeholder="اكتب الإجمالي"></label>` : ""}<button class="btn" data-fx="confirm">✅ أكّد الطلب</button><button class="btn light" data-fx="payform">💰 الفلوس وصلت</button>` : ""}
       ${st === "اتأكد" ? `<button class="btn" data-fx="payform">💰 سجّل الفلوس اللي وصلت</button>${e.phone && rest > 0 ? `<button class="btn light" data-fx="req">📲 ابعتله الفاتورة وطلب الدفع${y.requested_at ? " (اتبعت " + ago(y.requested_at) + ")" : ""}</button>` : ""}` : ""}
@@ -2737,6 +2744,18 @@ function bindFlow() {
     card.addEventListener("click", ev => {
       const b = ev.target.closest("[data-fx]"); if (!b) return; const fx = b.dataset.fx, y = Object.assign({}, e.pay);
       if (fx === "payform") { const f = card.querySelector(".fl-pay"); f.hidden = !f.hidden; if (!f.hidden) (f.querySelector("[data-pf-final]") || f.querySelector("[data-pf-a]")).focus(); return }
+      if (fx === "prices") {
+        const lines = y.lines.map(l => Object.assign({}, l));
+        for (const inp of card.querySelectorAll("[data-lp]")) {
+          const l = lines[+inp.dataset.lp], v = inp.value === "" ? null : +inp.value;
+          if (v == null && l.id === "delivery") continue;
+          if (v == null || !(v >= 0)) return toast("اكتب سعر كل صنف الأول");
+          l.sum = Math.round(v * l.n * 100) / 100;
+        }
+        const goods = lines.reduce((a, l) => a + (l.id === "delivery" ? 0 : +l.sum || 0), 0), dlv = lines.reduce((a, l) => a + (l.id === "delivery" ? +l.sum || 0 : 0), 0);
+        y.lines = lines; y.final = Math.round((goods - Math.round(goods * (+y.discount || 0) / 100) + dlv) * 100) / 100;
+        return save({pay: y}, "الأسعار اتأكدت ✓ الإجمالي " + money(y.final));
+      }
       if (fx === "confirm") {
         const inp = card.querySelector("[data-fx-final]"), fin = inp ? (inp.value === "" ? null : +inp.value) : finalOf(e);
         if (fin == null || !(fin >= 0)) return toast("اكتب السعر النهائي الأول");
