@@ -542,6 +542,26 @@ function customers() {
 let cQ = "", cType = "all";
 const CTYPES = ["عميل", "فني", "مهندس", "مقاول", "تاجر", "شركة"];
 const DRAFT = "everest-admin-draft", AUTH = "everest-admin-auth";
+/* حماية من الحفظ بنسخة قديمة: SNAP = صورة بيانات الموقع وقت ما اللوحة حمّلتها أو آخر حفظ منها */
+const BASE = "everest-admin-draft-base", SNAP_KEYS = ["settings", "packages", "reviews", "discountCodes", "videos", "tint", "tintCfg"];
+let SNAP = null, saveQ = Promise.resolve();
+async function snapshot() {
+  const [p, s] = await Promise.all([sbAll("products", "id.asc"), sbAll("site_data", "key.asc")]);
+  return JSON.stringify([p, s.filter(r => SNAP_KEYS.includes(r.key)).map(r => [r.key, r.value])]);
+}
+const snapId = s => { let h = 5381; for (let i = 0; i < (s || "").length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return s ? h + ":" + s.length : "" };
+function saveDraft() { ls.set(DRAFT, D); ls.set(BASE, snapId(SNAP)) }
+async function assertFresh() {
+  if (SNAP !== null && await snapshot() === SNAP) return;
+  alert("الحفظ اتوقف علشان مايمسحش حاجة.\n\nفيه تعديلات اتحفظت على الموقع بعد ما فتحت اللوحة (من جهاز أو تبويب تاني). حدّث الصفحة (F5) وبعدها اعمل تعديلك تاني.");
+  throw new Error("stale");
+}
+/* الحفظ بالدور: اتأكد إن مافيش أحدث، احفظ، وخد صورة جديدة */
+function guarded(write) {
+  const run = saveQ.then(async () => { await assertFresh(); await write(); SNAP = await snapshot().catch(() => null); ls.set(BASE, snapId(SNAP)); return {ok: true} });
+  saveQ = run.catch(() => {});
+  return run;
+}
 
 let MODE = null, API = "", KEY = "", D = null, PUB = "", EVENTS = null, view = "home";
 /* الدور: "admin" (المالك – كل حاجة) أو "staff" (موظف – الطلبات والعملاء والنادي بس، والمنع الحقيقي في قاعدة البيانات) */
@@ -602,9 +622,9 @@ async function sbApi(action, x = {}) {
       case "campDel": await SBC.del("campaigns", "id=eq." + encodeURIComponent(x.id)); return {ok: true};
       case "codeNote": await SBC.update("campaign_codes", "code=eq." + encodeURIComponent(x.code), {note: x.note || null}); return {ok: true};
       case "staffPerms": await SBC.rpc("staff_set_perms", {p_uid: x.uid, p_perms: x.perms}); return {ok: true};
-      case "saveProducts": { const rows = x.data.products.map(SBC.toRow); if (rows.length) await SBC.upsert("products", rows); return {ok: true} }
+      case "saveProducts": { const rows = x.data.products.map(SBC.toRow); return guarded(async () => { if (rows.length) await SBC.upsert("products", rows) }) }
       case "log": return {ok: true, log: await SBC.select("order_log", "select=*&order=at.desc,id.desc&limit=500") || []};
-      case "save": await SBC.saveAll(JSON.parse(JSON.stringify(x.data))); return {ok: true};
+      case "save": { const data = JSON.parse(JSON.stringify(x.data)); return guarded(() => SBC.saveAll(data)) }
       case "events": {
         const rows = await sbAll("orders", "created_at.desc,id.desc");
         return {ok: true, events: (rows || []).map(r => {
@@ -616,7 +636,7 @@ async function sbApi(action, x = {}) {
       }
       case "status": await SBC.update("orders", "id=eq." + encodeURIComponent(x.id), {status: String(x.status).slice(0, 30)}); return {ok: true};
       case "pay": await SBC.update("orders", "id=eq." + encodeURIComponent(x.id), {pay: x.pay}); return {ok: true};
-      case "deleteVideo": { const pre = SBC.publicUrl("videos", ""); if (String(x.src || "").startsWith(pre)) await SBC.removeFile("videos", x.src.slice(pre.length)); return {ok: true} }
+      case "deleteVideo": { await assertFresh(); const pre = SBC.publicUrl("videos", ""); if (String(x.src || "").startsWith(pre)) await SBC.removeFile("videos", x.src.slice(pre.length)); return {ok: true} }
       case "setKey": {
         try { await window.Supa(window.EVEREST_CONFIG).signIn(SBC.session.email, x.currentKey) } catch (e) { return {ok: false, error: "current"} }
         if (!strong(x.newKey)) return {ok: false, error: "weak"};
@@ -754,6 +774,7 @@ async function boot() {
     const saved = loadAuth();
     if (saved && saved.sb) { SBC.setSession(saved.sb); try { await SBC.ensureFresh(); const rl = await SBC.rpc("team_role"); if (rl === "admin" || rl === "staff") { ROLE = rl; if (rl === "staff") await loadPerms(); KEY = "sb"; saveAuth() } } catch (e) {} }
     if (!KEY) await askKey();
+    SNAP = await snapshot().catch(() => null);
     let live = null; try { live = await SBC.loadAll(true) } catch (e) { toast("تعذّر تحميل البيانات من Supabase: " + e.message) }
     if (live && live.products.length) { PUB = JSON.stringify(live); STAT = live; start(live) }
     else if (!live) {
@@ -781,13 +802,15 @@ async function boot() {
   }
 }
 function start(base) {
-  const draft = ls.get(DRAFT, null);
+  let draft = ls.get(DRAFT, null);
+  /* تعديلات محفوظة على الجهاز من نسخة أقدم من اللي على الموقع: مانعرضهاش علشان ماتمسحش الجديد */
+  if (SBC && draft && ls.get(BASE, "") !== snapId(SNAP)) { ls.set(DRAFT + "-old", draft); ls.del(DRAFT); draft = null }
   D = JSON.parse(JSON.stringify(base));
   if (STAT.settings.adminHash && !D.settings.adminHash && MODE === "file") D.settings.adminHash = STAT.settings.adminHash;
   if (draft && draft.products && JSON.stringify(draft) !== JSON.stringify(base) && confirm("في تعديلات محفوظة على الجهاز ده ولسه ما اتحفظتش في الموقع. تكمل عليها؟")) D = draft;
   if (SBC) { delete D.settings.apiUrl; delete D.settings.adminHash } else if (MODE === "api") { D.settings.apiUrl = API_FILE; delete D.settings.adminHash } else delete D.settings.apiUrl;
   if (!D.settings.social || typeof D.settings.social !== "object") D.settings.social = {};
-  if (dirty()) ls.set(DRAFT, D);
+  if (dirty()) saveDraft();
   $("#login").style.display = "none"; $("#app").style.display = "block";
   $("#modeLbl").textContent = SBC ? "● متصلة بـ Supabase – محمية" : MODE === "api" ? "● متصلة بالسيرفر – محمية" : "● وضع الكمبيوتر";
   $("#logout").textContent = "🔒 قفل اللوحة وتسجيل الخروج";
@@ -859,7 +882,7 @@ async function changePassword() {
 boot();
 
 /* ================= الحفظ والنشر ================= */
-function changed() { ls.set(DRAFT, D); refreshTop(); refreshBadges() }
+function changed() { saveDraft(); refreshTop(); refreshBadges() }
 function refreshTop() {
   const d = dirty();
   $("#pubState").innerHTML = d ? `<span class="pill warn">● تعديلات غير منشورة</span>` : `<span class="pill ok">✓ كل التعديلات منشورة</span>`;
@@ -935,7 +958,7 @@ $("#publishBtn").onclick = async () => {
   catch (e) { toast("تعذّر النشر، حاول تاني") }
   refreshTop(); if (view === "home") go("home");
 };
-$("#previewBtn").onclick = () => { const err = validate(); if (err) return toast(err); if (ADM() && D.tintCfg) D.tint = buildTint(D.tintCfg); ls.set(DRAFT, D); window.open("https://everest-paints.com/everest-store/index.html?preview=1", "_blank") };
+$("#previewBtn").onclick = () => { const err = validate(); if (err) return toast(err); if (ADM() && D.tintCfg) D.tint = buildTint(D.tintCfg); saveDraft(); window.open("https://everest-paints.com/everest-store/index.html?preview=1", "_blank") };
 addEventListener("beforeunload", e => { if (D && MODE === "api" && can("products") && dirty()) { e.preventDefault(); e.returnValue = "" } });
 
 /* ================= التنقل ================= */
@@ -1162,7 +1185,7 @@ function openEditor(i) {
     changed();
   };
   $("#dDone").onclick = closeDrawer;
-  $("#dPrev").onclick = () => ls.set(DRAFT, D);
+  $("#dPrev").onclick = () => saveDraft();
   $("#dBg").classList.add("on"); $("#drawer").classList.add("on");
 }
 /* محرر العبوات: كل عبوة ليها حجم ووحدة ونوع (أبيض/ألوان خاصة/جاهزة) وسعر */
