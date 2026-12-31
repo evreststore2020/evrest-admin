@@ -1640,10 +1640,21 @@ cats() {
   const ACC = [["acc-materials", "مواد مساعدة"], ["acc-tools", "أدوات الدهان"], ["acc-protect", "الحماية والتغطية"], ["acc-safety", "السلامة"]].filter(([id]) => !L.some(c => c.id === id));
   const KIT = [["kit-knife", "سكينة معجون"], ["kit-roller", "رولة دهان"], ["kit-brush", "فرشة دهان"], ["kit-sand", "ورق صنفرة (فرخ)"], ["kit-tape", "شريط لزق ورقي"], ["kit-cover", "مشمع تغطية"]];
   const kitMissing = KIT.filter(([id]) => !D.products.some(p => p.id === id));
+  const inKit = p => /^kit-/.test(p.id) || /^acc-/.test(p.cat || "");
+  const KR = D.settings.kit || {}, autoId = id => KIT.some(k => k[0] === id);
+  const PER = [["job", "للشغلانة كلها"], ["room", "لكل أوضة"], ["m10", "لكل 10 م²"], ["off", "مش في الحاسبة"]];
+  const kitRows = D.products.map((p, i) => ({p, i})).filter(x => inKit(x.p)).map(({p, i}) => {
+    const r = KR[p.id] || {per: autoId(p.id) ? "auto" : "off", n: 1};
+    return `<div class="ed-item" style="margin-bottom:10px"><div class="grid g3">${fld(`products.${i}.ar`, "الاسم", p.ar)}${fld(`products.${i}.price`, "السعر (ج.م)", p.price, "number", 'min="0" data-null="1"')}${fld(`products.${i}.brand`, "الماركة", p.brand || "")}
+      <label class="f"><span>الحاسبة تحسبها إزاي</span><select class="in" data-kper="${esc(p.id)}">${(autoId(p.id) ? [["auto", "تلقائي (مقترح)"], ...PER] : PER).map(([v, t]) => `<option value="${v}"${r.per === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>
+      ${["job", "room", "m10"].includes(r.per) ? `<label class="f"><span>العدد</span><input class="in" type="number" min="0" step="1" data-kn="${esc(p.id)}" value="${r.n ?? 1}"></label>` : ""}
+      <label class="f"><span>&nbsp;</span><button type="button" class="btn red sm" data-kdel="${i}">حذف</button></label></div></div>`;
+  }).join("");
   const kitCard = `<div class="card" id="kitCard" style="margin-bottom:16px"><h3>🧰 مستلزمات الحاسبة</h3>
-    <p class="hint">الأدوات اللي الحاسبة بتضيفها للعميل. اكتب سعر كل حاجة وبعدين «حفظ على الموقع». من غير سعر هتظهر «السعر عند الطلب».</p>
-    ${kitMissing.length ? `<button class="btn" id="kitAdd">＋ أضف مستلزمات الحاسبة (${num(kitMissing.length)})</button>` : ""}
-    <div class="grid g3">${KIT.map(([id, name]) => { const i = D.products.findIndex(p => p.id === id); return i < 0 ? "" : fld(`products.${i}.price`, "سعر " + name + " (ج.م)", D.products[i].price, "number", 'min="0" data-null="1"') }).join("")}</div></div>`;
+    <p class="hint">ضيف أي عدد من المستلزمات. اكتب الاسم والسعر واختار الحاسبة تحسبها إزاي، وبعدين «حفظ على الموقع». من غير سعر هتظهر «السعر عند الطلب».</p>
+    ${kitRows}
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="kitNew">＋ أضف مستلزم جديد</button>
+    ${kitMissing.length ? `<button class="btn light" id="kitAdd">＋ أضف المقترحة (${num(kitMissing.length)})</button>` : ""}</div></div>`;
   return kitCard + `<div class="card" style="margin-bottom:16px"><h3>🗂️ أقسام المتجر <span class="hint" style="margin-inline-start:auto;font-weight:400">الترتيب هنا هو ترتيب العرض – التعديلات بتشتغل بعد «حفظ على الموقع»</span></h3>
     ${L.map((c, i) => `<div class="ed-item" style="display:grid;grid-template-columns:64px 1fr;gap:12px;align-items:center">
       <div style="width:64px;height:64px;background:#f1f1f1 center/contain no-repeat;${thumb(c) ? `background-image:url('${esc(thumb(c))}')` : ""}"></div>
@@ -2382,6 +2393,15 @@ cats() {
   $$("[data-cimg]").forEach(inp => inp.onchange = async () => { const f = inp.files[0]; if (!f) return; if (!SBC) return toast("رفع الصور محتاج Supabase");
     try { const b = await shrinkPhoto(f, 400), r = await api("upimg", {folder: "cats", file: new File([b], "c.jpg", {type: "image/jpeg"})}); if (!r.ok) throw new Error(r.error); edit(C => C[+inp.dataset.cimg].image = r.url); toast("الصورة اتحطت ✓ متنساش «حفظ على الموقع»") } catch (e) { toast("ما اترفعتش: " + (e.message || "")) } });
   const add = (id, name) => edit(C => { if (!C.some(c => c.id === id)) C.push({id, name}) });
+  const kitRule = id => { const K = D.settings.kit || (D.settings.kit = {}); return K[id] || (K[id] = {per: ["kit-knife", "kit-roller", "kit-brush", "kit-sand", "kit-tape", "kit-cover"].includes(id) ? "auto" : "off", n: 1}) };
+  $$("[data-kper]").forEach(s => s.onchange = () => { kitRule(s.dataset.kper).per = s.value; changed(); go("cats") });
+  $$("[data-kn]").forEach(i => i.onchange = () => { kitRule(i.dataset.kn).n = Math.max(0, +i.value || 0); changed() });
+  $$("[data-kdel]").forEach(b => b.onclick = () => { const p = D.products[+b.dataset.kdel]; if (!confirm(`حذف "${p.ar}" نهائياً؟`)) return; D.products.splice(+b.dataset.kdel, 1); if (D.settings.kit) delete D.settings.kit[p.id]; changed(); go("cats") });
+  const kitNew = $("#kitNew"); if (kitNew) kitNew.onclick = () => {
+    const id = "kit-" + Date.now().toString(36);
+    D.products.push({id, active: true, cat: "acc-tools", brand: "عام", line: "", ar: "مستلزم جديد", en: "", d: "", f: [], u: "قطعة", price: null, sizes: null, packs: null, cov: null});
+    kitRule(id).per = "job"; add("acc-tools", "أدوات الدهان"); toast("اتضاف ✓ اكتب اسمه وسعره");
+  };
   const kitAdd = $("#kitAdd"); if (kitAdd) kitAdd.onclick = () => {
     [["kit-knife", "سكينة معجون", "Putty knife"], ["kit-roller", "رولة دهان", "Paint roller"], ["kit-brush", "فرشة دهان", "Paint brush"], ["kit-sand", "ورق صنفرة (فرخ)", "Sandpaper sheet"], ["kit-tape", "شريط لزق ورقي", "Masking tape"], ["kit-cover", "مشمع تغطية", "Plastic floor cover"]].forEach(([id, ar, en]) => {
       if (!D.products.some(p => p.id === id)) D.products.push({id, active: true, cat: "acc-tools", brand: "عام", line: "", ar, en, d: "", f: [], u: "قطعة", price: null, sizes: null, packs: null, cov: null});
