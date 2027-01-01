@@ -1478,6 +1478,7 @@ home() {
     <button class="kpi" data-go="customers"><small>عملاء مسجلين</small><b>${EVENTS ? num(customers().length) : "—"}</b><span class="sub">${EVENTS ? "جديد النهارده: " + num(customers().filter(c => Date.now() - new Date(c.first) < 864e5).length) : ""}</span></button>
     <button class="kpi" data-go="products" data-filter="missing"><small>منتجات ناقصها سعر</small><b style="${m.length ? "color:var(--warn)" : ""}">${num(m.length)}</b><span class="sub">من ${num(act)} منتج ظاهر</span></button>
   </div>
+  ${SBC ? `<div class="card" id="visBox" style="margin-bottom:16px"><h3>👣 زوار الموقع</h3><div class="hint">جاري التحميل…</div></div>` : ""}
   <div class="cols">
     <div class="card"><h3>آخر النشاط ${MODE === "api" ? `<button class="btn light sm" style="margin-inline-start:auto" data-go="events">عرض الكل</button>` : ""}</h3>
       ${MODE !== "api" ? `<div class="empty">الطلبات والحجوزات بتوصلك على واتساب. أول ما الموقع يترفع على الاستضافة هتتسجل هنا كمان. <a href="#" data-go="guide">إزاي؟</a></div>`
@@ -2277,7 +2278,8 @@ team() {
   });
   $$("[data-stdel]").forEach(b => b.onclick = async () => { if (!confirm("حذف الموظف من الفريق؟ (حسابه في Supabase بيفضل موجود، امسحه من هناك لو عايز)")) return; try { const r = await api("staffDel", {uid: b.dataset.stdel}); if (!r.ok) throw 0; toast("اتشال من الفريق ✓"); TEAM = null; loadTeam() } catch (e) { toast("ما اتنفذش") } });
 },
-home() { const mo = $("#mtOffNow"); if (mo) mo.onclick = () => { if (!confirm("ترجّع الموقع والطلبات عادي دلوقتي؟")) return; D.settings.maint = Object.assign({}, D.settings.maint || {}, {mode: "off", until: null}); changed(); $("#publishBtn").click() }; bindProducts(); if (EVENTS) bindStatus();const b = $("#dlOnce"); if (b) b.onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(D, null, 2)], {type: "application/json"})); a.download = "store.json"; a.click() } },
+home() { if ($("#visBox")) SBC.rpc("visitor_stats").then(v => { const box = $("#visBox"); if (!box) return; box.innerHTML = `<h3>👣 زوار الموقع</h3><div class="kpis">${[["النهارده", v.today], ["آخر 7 أيام", v.week], ["الإجمالي", v.total], ["رجعوا تاني", v.returned], ["5 زيارات أو أكتر", v.often], ["منهم مسجلين", v.registered]].map(([l, n]) => `<div class="kpi"><small>${l}</small><b>${num(n || 0)}</b></div>`).join("")}</div><div class="hint">بيتعد بالجهاز من غير أسماء، وزيارة واحدة كل 6 ساعات. المسجلين بالاسم في «العملاء المسجلين».</div>` }).catch(() => { const box = $("#visBox"); if (box) box.innerHTML = `<h3>👣 زوار الموقع</h3><div class="hint">العداد لسه ما اتفعّلش في قاعدة البيانات.</div>` });
+  const mo = $("#mtOffNow"); if (mo) mo.onclick = () => { if (!confirm("ترجّع الموقع والطلبات عادي دلوقتي؟")) return; D.settings.maint = Object.assign({}, D.settings.maint || {}, {mode: "off", until: null}); changed(); $("#publishBtn").click() }; bindProducts(); if (EVENTS) bindStatus();const b = $("#dlOnce"); if (b) b.onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(D, null, 2)], {type: "application/json"})); a.download = "store.json"; a.click() } },
 events() {
   $$("[data-et]").forEach(b => b.onclick = () => { eType = b.dataset.et; eStage = "all"; go("events") });
   const q = $("#eQ"); if (!q) return;
